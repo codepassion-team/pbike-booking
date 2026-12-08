@@ -21,7 +21,7 @@
     },
     {
       "parameters": {
-        "url": "https://script.google.com/macros/s/AKfycbx4GVFfgZzibrXE6Bv2mgCVc43Ozy82opt_H7Ti2Jgd5qP2-u6C0U_CFORhZNy4u_hugA/exec",
+        "url": "https://script.google.com/macros/s/AKfycbzeugTTE-ZuTed_tN3xAW1NrmeLrHvuiY9X5rI4uYXzktWtmSOmGME4unZdz3EiNOaq/exec",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpQueryAuth",
         "sendQuery": true,
@@ -62,7 +62,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://script.google.com/macros/s/AKfycbx4GVFfgZzibrXE6Bv2mgCVc43Ozy82opt_H7Ti2Jgd5qP2-u6C0U_CFORhZNy4u_hugA/exec",
+        "url": "https://script.google.com/macros/s/AKfycbzeugTTE-ZuTed_tN3xAW1NrmeLrHvuiY9X5rI4uYXzktWtmSOmGME4unZdz3EiNOaq/exec",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpQueryAuth",
         "sendBody": true,
