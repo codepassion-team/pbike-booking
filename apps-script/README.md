@@ -5,7 +5,7 @@
 3. Project Settings → Script Properties (ไม่บังคับทั้งหมด):
    - `CUTOFF_ISO` เวลาปิดรับจอง เช่น `2026-12-31T23:59:59+07:00`
    - `CLOSED` = `true` เพื่อปิดรับจองทันที (ลบหรือตั้งเป็นอย่างอื่นเพื่อเปิด)
-   - `FOLDER_ID` โฟลเดอร์ Drive เก็บสลิป/บัตร ถ้าไม่ตั้ง ระบบสร้าง "DECO RZ5 bookings (private)" ให้เองตอนจองครั้งแรก
+   - `FOLDER_ID` โฟลเดอร์ Drive เก็บสลิป/บัตร ถ้าไม่ตั้ง ระบบสร้าง "DECO RZ5 bookings (private)" ให้เองตอนจองครั้งแรก (ข้างในแยกโฟลเดอร์ `บัตรประชาชน` กับ `สลิป`)
    - `TURNSTILE_SECRET` (ดูลำดับใน README หลัก; ถ้าไม่ตั้ง ระบบ fail-open)
    - `N8N_KEY` รหัสลับที่ n8n ใช้ดึงรายการอีเมลที่ต้องส่ง (ค่าเดียวกับ credential "Query Auth" ใน n8n) ถ้าไม่ตั้ง n8n จะดึงไม่ได้
 4. Deploy → New deployment → Web app: Execute as **Me**, Who has access **Anyone** → อนุญาตสิทธิ์ (Sheets, Drive, ภายนอก)

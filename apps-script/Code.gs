@@ -251,9 +251,16 @@ function folder_() {
   return f;
 }
 
-function saveImage_(img, name) {
+// ID cards and slips each get their own subfolder, created on first use.
+function subfolder_(name) {
+  var root = folder_();
+  var it = root.getFoldersByName(name);
+  return it.hasNext() ? it.next() : root.createFolder(name);
+}
+
+function saveImage_(img, name, folderName) {
   var ext = img.mime.split("/")[1].replace("jpeg", "jpg");
-  return folder_().createFile(Utilities.newBlob(Utilities.base64Decode(img.base64), img.mime, name + "." + ext)).getUrl();
+  return subfolder_(folderName).createFile(Utilities.newBlob(Utilities.base64Decode(img.base64), img.mime, name + "." + ext)).getUrl();
 }
 
 function fetchJson_(url, payload) {
@@ -321,7 +328,7 @@ function book_(body) {
 
   // File first, outside the lock: Drive is slow and a stray file is harmless.
   var code = newCode_();
-  var idUrl = saveImage_(input.idCard, code + "-idcard");
+  var idUrl = saveImage_(input.idCard, code + "-idcard", "บัตรประชาชน");
   var token = Utilities.getUuid().replace(/-/g, "") + Utilities.getUuid().replace(/-/g, "").slice(0, 8);
 
   var lock = LockService.getScriptLock();
@@ -349,7 +356,7 @@ function attachSlip_(body) {
   if (!row) return fail_("not-found", "ไม่พบการจอง กรุณาเปิดลิงก์จากหน้าจองอีกครั้ง");
   if (row.status !== S.unpaid && row.status !== S.bad) return fail_("not-payable", "การจองนี้แนบสลิปแล้ว");
 
-  var slipUrl = saveImage_(slip, row.code + "-slip-" + Date.now());
+  var slipUrl = saveImage_(slip, row.code + "-slip-" + Date.now(), "สลิป");
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
