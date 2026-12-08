@@ -3,6 +3,7 @@
 //
 // Two steps: POST action "book" creates the booking (status รอโอนเงิน, no queue yet) and returns a private token.
 // POST action "slip" attaches the transfer slip; that moment gives the booking its queue number for the 300-unit gift.
+// n8n (docs/n8n/pbike-send-email.json) polls GET ?mail=pending and emails the booking document link, then POSTs "mailed".
 
 var SHEET_NAME = "Bookings";
 var COLORS = ["ขาว", "เทา", "ดำ"];
@@ -16,10 +17,13 @@ var MAX_FILE_BYTES = 5 * 1024 * 1024;
 
 // Column order is the contract with the sheet. R and S are formulas set by setup_().
 var HEADERS = [
-  "เวลาจอง", "รหัสจอง", "สถานะ", "ชื่อ-นามสกุล", "เบอร์", "เลขบัตรประชาชน", "จำนวนคัน", "สี",
-  "ซื้อสด/ผ่อน", "คนละคัน Plus", "ยอดโอน", "บัตรประชาชน", "เวลาแนบสลิป", "สลิป", "หมายเหตุ", "requestId", "token"
+  "เวลาจอง", "รหัสจอง", "สถานะ", "ชื่อ-นามสกุล", "เบอร์", "อีเมล", "เลขบัตรประชาชน", "จำนวนคัน", "สี",
+  "ซื้อสด/ผ่อน", "คนละคัน Plus", "ยอดโอน", "บัตรประชาชน", "เวลาแนบสลิป", "สลิป", "หมายเหตุ", "ส่งอีเมลเมื่อ", "requestId", "token"
 ];
-var COL = { code: 2, status: 3, phone: 5, qty: 7, color: 8, amount: 11, slipAt: 13, slip: 14, requestId: 16, token: 17 };
+var COL = {
+  bookedAt: 1, code: 2, status: 3, name: 4, phone: 5, email: 6, nationalId: 7, qty: 8, color: 9, purchase: 10, plus: 11,
+  amount: 12, slipAt: 14, slip: 15, emailedAt: 17, requestId: 18, token: 19
+};
 
 // ---------- pure logic (unit-tested in Code.test.ts) ----------
 
@@ -47,6 +51,7 @@ function validateBooking_(b) {
   b = b || {};
   var name = str_(b.name);
   var phone = normalizePhone_(b.phone);
+  var email = str_(b.email).toLowerCase();
   var nationalId = str_(b.nationalId).replace(/\D/g, "");
   var qty = Number(b.qty);
   var colors = Array.isArray(b.colors) ? b.colors.map(str_) : [];
@@ -54,6 +59,7 @@ function validateBooking_(b) {
   var plus = str_(b.konlaKanPlus);
   if (name.length < 2 || name.length > 100) return fail_("invalid-input", "กรุณากรอกชื่อ-นามสกุล");
   if (!/^0\d{9}$/.test(phone)) return fail_("invalid-input", "เบอร์โทรศัพท์ต้องเป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 0");
+  if (!emailOk_(email)) return fail_("invalid-input", "อีเมลไม่ถูกต้อง");
   if (!nationalIdOk_(nationalId)) return fail_("invalid-input", "เลขบัตรประชาชนไม่ถูกต้อง");
   if (!(qty >= 1 && qty <= MAX_UNITS && Math.floor(qty) === qty)) return fail_("invalid-input", "จำนวนคันไม่ถูกต้อง");
   if (colors.length !== qty || colors.some(function (c) { return COLORS.indexOf(c) === -1; })) return fail_("invalid-input", "กรุณาเลือกสีรถ");
@@ -65,9 +71,13 @@ function validateBooking_(b) {
   var requestId = str_(b.requestId);
   if (!/^[\w-]{8,64}$/.test(requestId)) return fail_("invalid-input", "คำขอไม่ถูกต้อง กรุณาโหลดหน้าใหม่");
   return {
-    ok: true, name: name, phone: phone, nationalId: nationalId, qty: qty, colors: colors,
+    ok: true, name: name, phone: phone, email: email, nationalId: nationalId, qty: qty, colors: colors,
     purchase: purchase, konlaKanPlus: plus, idCard: idCard, requestId: requestId
   };
+}
+
+function emailOk_(s) {
+  return s.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
 }
 
 // "data:image/jpeg;base64,...." -> { mime, base64 } or null
@@ -137,6 +147,30 @@ function publicView_(rows, row) {
   return v;
 }
 
+// Everything the booking document shows. Token holders only, and only once the slip is in.
+function docView_(rows, row) {
+  var v = publicView_(rows, row);
+  var id = row.nationalId;
+  v.name = row.name;
+  v.phone = row.phone;
+  v.email = row.email;
+  v.nationalId = id.slice(0, 1) + "-XXXX-XXXXX-" + id.slice(10, 12) + "-" + id.slice(12);
+  v.qty = Number(row.qty);
+  v.purchase = row.purchase;
+  v.konlaKanPlus = row.plus;
+  v.bookedAt = row.bookedAt;
+  v.slipAt = row.slipAt;
+  return v;
+}
+
+function needsMail_(r) {
+  return holdsQueue_(r) && !!r.email && !!r.token && !r.emailedAt; // rows typed in by staff have no token, so no link to send
+}
+
+function keyOk_(given, expected) {
+  return !!str_(expected) && str_(given) === str_(expected);
+}
+
 // ctx: { now: ms, cutoff: ms|NaN, closed: bool }
 function closedReason_(ctx) {
   if (ctx.closed) return "closed";
@@ -179,17 +213,18 @@ function setup_(sheet) {
   sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]).setFontWeight("bold");
   sheet.setFrozenRows(1);
   sheet.getRange("A2:A").setNumberFormat("yyyy-mm-dd hh:mm:ss");
-  sheet.getRange("M2:M").setNumberFormat("yyyy-mm-dd hh:mm:ss");
-  sheet.getRange("B2:F").setNumberFormat("@"); // keep the phone's and id's leading 0
+  sheet.getRange("N2:N").setNumberFormat("yyyy-mm-dd hh:mm:ss");
+  sheet.getRange("Q2:Q").setNumberFormat("yyyy-mm-dd hh:mm:ss");
+  sheet.getRange("B2:G").setNumberFormat("@"); // keep the phone's and id's leading 0
   sheet.getRange("C2:C").setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUSES, true).build());
   sheet.hideColumns(COL.requestId, 2);
   // Live queue by slip time; rows without a slip, rejected slips and cancellations hold no place.
-  // ponytail: counts rows, not units — correct while MAX_UNITS is 1; switch to SUMIFS on column G if that changes.
-  sheet.getRange("R1").setFormula(
-    '={"คิว";MAP(M2:M,C2:C,LAMBDA(t,s,IF(OR(t="",s="' + S.bad + '",s="' + S.cancelled + '"),"",' +
-    '1+COUNTIFS(M2:M,"<"&t,C2:C,"<>' + S.bad + '",C2:C,"<>' + S.cancelled + '"))))}'
+  // ponytail: counts rows, not units — correct while MAX_UNITS is 1; switch to SUMIFS on column H if that changes.
+  sheet.getRange("T1").setFormula(
+    '={"คิว";MAP(N2:N,C2:C,LAMBDA(t,s,IF(OR(t="",s="' + S.bad + '",s="' + S.cancelled + '"),"",' +
+    '1+COUNTIFS(N2:N,"<"&t,C2:C,"<>' + S.bad + '",C2:C,"<>' + S.cancelled + '"))))}'
   );
-  sheet.getRange("S1").setFormula('={"ของแถม";MAP(R2:R,LAMBDA(q,IF(q="","",IF(q<=' + GIFT_LIMIT + ',"ได้","ไม่ได้"))))}');
+  sheet.getRange("U1").setFormula('={"ของแถม";MAP(T2:T,LAMBDA(q,IF(q="","",IF(q<=' + GIFT_LIMIT + ',"ได้","ไม่ได้"))))}');
   return sheet;
 }
 
@@ -199,9 +234,10 @@ function readRows_(sheet) {
   return sheet.getRange(2, 1, last - 1, HEADERS.length).getValues().map(function (r, i) {
     var c = function (k) { return r[COL[k] - 1]; };
     return {
-      row: i + 2, code: String(c("code")), status: String(c("status")), phone: normalizePhone_(c("phone")),
-      qty: c("qty"), color: String(c("color")), amount: c("amount"), slipAt: c("slipAt") || "",
-      requestId: String(c("requestId")), token: String(c("token"))
+      row: i + 2, code: String(c("code")), status: String(c("status")), name: String(c("name")), phone: normalizePhone_(c("phone")),
+      email: str_(c("email")), nationalId: str_(c("nationalId")), qty: c("qty"), color: String(c("color")),
+      purchase: String(c("purchase")), plus: String(c("plus")), amount: c("amount"), bookedAt: c("bookedAt"),
+      slipAt: c("slipAt") || "", emailedAt: c("emailedAt") || "", requestId: String(c("requestId")), token: String(c("token"))
     };
   });
 }
@@ -230,13 +266,25 @@ function newCode_() {
   return "RZ5-" + Utilities.getUuid().replace(/-/g, "").slice(0, 6).toUpperCase();
 }
 
-// GET            -> { open, giftLeft }
-// GET ?t=token   -> the customer's booking (from the private link)
-// GET ?code&phone-> the same, for a customer who lost the link
+// GET              -> { open, giftLeft }
+// GET ?t=token     -> the customer's booking (from the private link)
+// GET ?t=token&doc -> the booking document, once the slip is in
+// GET ?code&phone  -> the same as ?t, for a customer who lost the link
+// GET ?mail=pending&key -> n8n: bookings whose confirmation email is due
 function doGet(e) {
   try {
     var p = (e && e.parameter) || {};
     var rows = readRows_(getSheet_());
+    if (p.mail) {
+      if (!keyOk_(p.key, prop_("N8N_KEY"))) return json_(fail_("forbidden", "forbidden"));
+      return json_({ ok: true, data: rows.filter(needsMail_).map(function (r) { return docView_(rows, r); }) });
+    }
+    if (p.t && p.doc) {
+      var d = findRow_(rows, "token", p.t);
+      if (!d) return json_(fail_("not-found", "ไม่พบการจอง"));
+      if (!holdsQueue_(d)) return json_(fail_("not-paid", "ดาวน์โหลดเอกสารได้หลังแนบสลิปการโอน"));
+      return json_(docView_(rows, d));
+    }
     if (p.t || p.code) {
       var row = p.t ? findRow_(rows, "token", p.t) : findRow_(rows, "code", str_(p.code).toUpperCase());
       if (!row || (!p.t && row.phone !== normalizePhone_(p.phone))) return json_(fail_("not-found", "ไม่พบการจอง กรุณาตรวจสอบรหัสจองและเบอร์โทรศัพท์"));
@@ -253,6 +301,7 @@ function doPost(e) {
   try {
     var body = JSON.parse((e && e.postData && e.postData.contents) || "{}");
     if (body.action === "slip") return json_(attachSlip_(body));
+    if (body.action === "mailed") return json_(markMailed_(body, (e && e.parameter) || {}));
     return json_(book_(body));
   } catch (err) {
     return json_(fail_("server-error", "ระบบขัดข้อง กรุณาลองใหม่"));
@@ -281,8 +330,8 @@ function book_(body) {
     dup = findRow_(readRows_(sheet), "requestId", input.requestId); // a retry that raced the first attempt
     if (dup) return { ok: true, bookingCode: dup.code, token: dup.token };
     sheet.getRange(sheet.getLastRow() + 1, 1, 1, HEADERS.length).setValues([[
-      new Date(), code, S.unpaid, safeCell_(input.name), input.phone, input.nationalId, input.qty,
-      input.colors.join(", "), input.purchase, input.konlaKanPlus, input.qty * DEPOSIT, idUrl, "", "", "", input.requestId, token
+      new Date(), code, S.unpaid, safeCell_(input.name), input.phone, safeCell_(input.email), input.nationalId, input.qty,
+      input.colors.join(", "), input.purchase, input.konlaKanPlus, input.qty * DEPOSIT, idUrl, "", "", "", "", input.requestId, token
     ]]);
     SpreadsheetApp.flush();
     return { ok: true, bookingCode: code, token: token };
@@ -317,4 +366,14 @@ function attachSlip_(body) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// n8n reports the email it just sent: { action: "mailed", code }, key in the query string.
+function markMailed_(body, query) {
+  if (!keyOk_(query.key, prop_("N8N_KEY"))) return fail_("forbidden", "forbidden");
+  var sheet = getSheet_();
+  var row = findRow_(readRows_(sheet), "code", body.code);
+  if (!row) return fail_("not-found", "not found");
+  sheet.getRange(row.row, COL.emailedAt).setValue(new Date());
+  return { ok: true };
 }

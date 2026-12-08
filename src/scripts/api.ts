@@ -12,11 +12,23 @@ export type Booking = {
   queueTo?: number
   giftUnits?: number
 }
+export type BookingDoc = Booking & {
+  name: string
+  phone: string
+  email: string
+  nationalId: string // masked
+  qty: number
+  purchase: string
+  konlaKanPlus: string
+  bookedAt: string
+  slipAt: string
+}
 export type Fail = { ok: false; error: string; message: string }
 export type BookReq = {
   requestId: string
   name: string
   phone: string
+  email: string
   nationalId: string
   qty: number
   colors: string[]
@@ -58,6 +70,11 @@ export async function book(req: BookReq): Promise<{ ok: true; bookingCode: strin
 export async function getBooking(token: string): Promise<Booking | Fail> {
   if (need()) return (await mock()).mockGet({ token })
   return get(`?t=${encodeURIComponent(token)}`)
+}
+
+export async function getDoc(token: string): Promise<BookingDoc | Fail> {
+  if (need()) return (await mock()).mockDoc(token)
+  return get(`?t=${encodeURIComponent(token)}&doc=1`)
 }
 
 export async function findBooking(code: string, phone: string): Promise<Booking | Fail> {

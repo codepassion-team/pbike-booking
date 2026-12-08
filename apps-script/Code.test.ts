@@ -8,7 +8,7 @@ beforeAll(async () => {
   const src = await Bun.file(new URL("./Code.gs", import.meta.url)).text()
   g = {}
   runInNewContext(
-    src + "\nthis.__x = { COLORS, MAX_UNITS, DEPOSIT, GIFT_LIMIT, validateBooking_, botGate_, unitsTaken_, queueOf_, publicView_, closedReason_, safeCell_, normalizePhone_, S };",
+    src + "\nthis.__x = { COLORS, MAX_UNITS, DEPOSIT, GIFT_LIMIT, validateBooking_, botGate_, unitsTaken_, queueOf_, publicView_, docView_, needsMail_, keyOk_, closedReason_, safeCell_, normalizePhone_, S };",
     g
   )
   g = g.__x
@@ -23,6 +23,7 @@ const img = "data:image/jpeg;base64,/9j/4AAQ"
 const valid = (o = {}) => ({
   name: " สมชาย ใจดี ",
   phone: "081-234 5678",
+  email: " Somchai@Example.com ",
   nationalId: "1-1017-00230-70-8",
   qty: 1,
   colors: ["ดำ"],
@@ -37,9 +38,11 @@ const valid = (o = {}) => ({
 
 describe("validateBooking_", () => {
   test("ok, normalized", () => {
-    expect(g.validateBooking_(valid())).toMatchObject({ ok: true, name: "สมชาย ใจดี", phone: "0812345678", nationalId: "1101700230708", qty: 1 })
+    expect(g.validateBooking_(valid())).toMatchObject({ ok: true, name: "สมชาย ใจดี", phone: "0812345678", email: "somchai@example.com", nationalId: "1101700230708", qty: 1 })
   })
   const bad: [string, object][] = [
+    ["email missing", { email: "" }],
+    ["email malformed", { email: "somchai@example" }],
     ["bad id checksum", { nationalId: "1101700230709" }],
     ["qty over max", { qty: MAX_UNITS + 1, colors: Array(MAX_UNITS + 1).fill("ขาว") }],
     ["colors count != qty", { colors: [] }],
@@ -81,6 +84,22 @@ describe("queue (by slip time)", () => {
     expect(v.phone).toBeUndefined()
     expect(v.queueFrom).toBeUndefined()
     expect(g.publicView_([row], { ...row, status: g.S.bad }).canPay).toBe(true)
+  })
+  test("document view only adds the owner's details, with the id masked", () => {
+    const row = { code: "RZ5-ABC123", status: g.S.review, amount: 1000, color: "ดำ", token: "t", slipAt: "2026-12-08T10:00:00Z", qty: 1, name: "สมชาย", phone: "0812345678", email: "a@b.co", nationalId: "1101700230708" }
+    expect(g.docView_([row], row)).toMatchObject({ name: "สมชาย", nationalId: "1-XXXX-XXXXX-70-8", queueFrom: 1 })
+  })
+  test("email is due once, after the slip, for booked-online rows", () => {
+    const row = { status: g.S.review, slipAt: "2026-12-08T10:00:00Z", qty: 1, email: "a@b.co", token: "t", emailedAt: "" }
+    expect(g.needsMail_(row)).toBe(true)
+    expect(g.needsMail_({ ...row, emailedAt: "2026-12-08T10:02:00Z" })).toBe(false)
+    expect(g.needsMail_({ ...row, slipAt: "", status: g.S.unpaid })).toBe(false)
+    expect(g.needsMail_({ ...row, token: "" })).toBe(false)
+  })
+  test("n8n key: unset never matches", () => {
+    expect(g.keyOk_("", "")).toBe(false)
+    expect(g.keyOk_("k", "k")).toBe(true)
+    expect(g.keyOk_("x", "k")).toBe(false)
   })
   test("phone read back from a number cell keeps its 0", () => expect(g.normalizePhone_(812345678)).toBe("0812345678"))
 })

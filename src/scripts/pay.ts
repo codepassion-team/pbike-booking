@@ -51,6 +51,10 @@ function render(b: Booking) {
   note.dataset.tone = b.status === "สลิปไม่ผ่าน" ? "bad" : ""
 
   form.hidden = !b.canPay
+  // The document exists once the slip is in, which is exactly when the booking holds a queue place.
+  const doc = $<HTMLAnchorElement>("#doc-link")
+  doc.hidden = !b.queueFrom
+  doc.href = `/doc/#t=${token}`
   $("[data-amount]").textContent = b.amount.toLocaleString("th-TH")
   for (const img of document.querySelectorAll<HTMLElement>("[data-qr]")) img.hidden = Number(img.dataset.qr) !== b.amount
 }

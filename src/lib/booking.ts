@@ -17,6 +17,8 @@ export const isValidName = (s: string) => {
   return n >= 2 && n <= 100
 }
 
+export const isValidEmail = (s: string) => s.trim().length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim())
+
 export const normalizeNationalId = (s: string) => s.replace(/\D/g, "")
 export function isValidNationalId(s: string) {
   const d = normalizeNationalId(s)

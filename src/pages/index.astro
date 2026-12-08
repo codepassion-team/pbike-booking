@@ -58,6 +58,11 @@ const units = Array.from({ length: MAX_UNITS }, (_, i) => i + 1)
           <small>ใช้คู่กับรหัสจองเพื่อเช็คสถานะภายหลัง</small>
         </label>
         <label class="field">
+          <span class="label">อีเมล</span>
+          <input name="email" type="email" inputmode="email" autocomplete="email" required maxlength="254" placeholder="name@example.com" />
+          <small>ส่งเอกสารการจองให้ทางอีเมลหลังแนบสลิปโอนเงิน</small>
+        </label>
+        <label class="field">
           <span class="label">เลขบัตรประชาชน 13 หลัก</span>
           <input name="nationalId" inputmode="numeric" autocomplete="off" required maxlength="17" placeholder="X-XXXX-XXXXX-XX-X" data-id-format />
         </label>
@@ -117,7 +122,7 @@ const units = Array.from({ length: MAX_UNITS }, (_, i) => i + 1)
 
       <div class="consent">
         <label class="check"><input type="checkbox" name="acceptTerms" required /><span>ยอมรับเงื่อนไข: ค่าจอง 1,000 บาทหักคืนตอนรับรถ, กำหนดส่งมอบเป็นไปตามแผนของบริษัทฯ, ราคาพิเศษขึ้นกับสิทธิ์คนละคัน Plus และเงื่อนไขเป็นไปตามที่บริษัทฯ กำหนด</span></label>
-        <label class="check"><input type="checkbox" name="acceptPdpa" required /><span>ยินยอมให้ บริษัท พี-ไบค์ จำกัด เก็บชื่อ เบอร์ เลขและรูปบัตรประชาชน เพื่อยืนยันการจองและทำสัญญาซื้อขายเท่านั้น</span></label>
+        <label class="check"><input type="checkbox" name="acceptPdpa" required /><span>ยินยอมให้ บริษัท พี-ไบค์ จำกัด เก็บชื่อ เบอร์ อีเมล เลขและรูปบัตรประชาชน เพื่อยืนยันการจองและทำสัญญาซื้อขายเท่านั้น</span></label>
       </div>
 
       <div class="hp" aria-hidden="true"><label for="hp-website">Website</label><input id="hp-website" name="website" tabindex="-1" autocomplete="off" /></div>

@@ -1,6 +1,6 @@
 import { NotReadyError, book, getStatus } from "./api"
 import { $, resetTurnstile, showFile, toJpeg } from "./ui"
-import { GIFT_LIMIT, MAX_UNITS, isValidName, isValidNationalId, isValidThaiPhone, normalizeNationalId, normalizePhone } from "../lib/booking"
+import { GIFT_LIMIT, MAX_UNITS, isValidEmail, isValidName, isValidNationalId, isValidThaiPhone, normalizeNationalId, normalizePhone } from "../lib/booking"
 
 const form = $<HTMLFormElement>("#booking-form")
 const submit = $<HTMLButtonElement>("#submit")
@@ -80,6 +80,7 @@ function problem(d: FormData): string {
   const idCard = d.get("idCard") as File | null
   if (!isValidName(s("name"))) return "กรุณากรอกชื่อ-นามสกุล"
   if (!isValidThaiPhone(s("phone"))) return "เบอร์โทรศัพท์ต้องเป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 0"
+  if (!isValidEmail(s("email"))) return "กรุณากรอกอีเมลให้ถูกต้อง"
   if (!isValidNationalId(s("nationalId"))) return "เลขบัตรประชาชนไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง"
   if (!idCard?.size) return "กรุณาแนบรูปบัตรประชาชน"
   if (!(n >= 1 && n <= MAX_UNITS) || colors.some((c) => !c)) return n > 1 ? "กรุณาเลือกสีให้ครบทุกคัน" : "กรุณาเลือกสีรถ"
@@ -127,6 +128,7 @@ form.addEventListener("submit", async (e) => {
       requestId,
       name: s("name"),
       phone: normalizePhone(s("phone")),
+      email: s("email").toLowerCase(),
       nationalId: normalizeNationalId(s("nationalId")),
       qty: n,
       colors,
