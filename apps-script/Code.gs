@@ -228,8 +228,18 @@ function setup_(sheet) {
   return sheet;
 }
 
-function readRows_(sheet) {
+// The queue formulas in T/U fill every row of the sheet, so getLastRow() is always the bottom of the grid.
+// The real last row is the last one with anything in the booking columns A..S.
+function lastRow_(sheet) {
   var last = sheet.getLastRow();
+  if (last < 2) return 1;
+  var v = sheet.getRange(2, 1, last - 1, HEADERS.length).getValues();
+  for (var i = v.length - 1; i >= 0; i--) if (v[i].some(function (c) { return c !== ""; })) return i + 2;
+  return 1;
+}
+
+function readRows_(sheet) {
+  var last = lastRow_(sheet);
   if (last < 2) return [];
   return sheet.getRange(2, 1, last - 1, HEADERS.length).getValues().map(function (r, i) {
     var c = function (k) { return r[COL[k] - 1]; };
@@ -336,7 +346,7 @@ function book_(body) {
   try {
     dup = findRow_(readRows_(sheet), "requestId", input.requestId); // a retry that raced the first attempt
     if (dup) return { ok: true, bookingCode: dup.code, token: dup.token };
-    sheet.getRange(sheet.getLastRow() + 1, 1, 1, HEADERS.length).setValues([[
+    sheet.getRange(lastRow_(sheet) + 1, 1, 1, HEADERS.length).setValues([[
       new Date(), code, S.unpaid, safeCell_(input.name), input.phone, safeCell_(input.email), input.nationalId, input.qty,
       input.colors.join(", "), input.purchase, input.konlaKanPlus, input.qty * DEPOSIT, idUrl, "", "", "", "", input.requestId, token
     ]]);
