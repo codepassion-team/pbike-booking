@@ -215,7 +215,7 @@ import { DEPOSIT } from "../lib/booking"
   @media print {
     @page {
       size: A4;
-      margin: 14mm;
+      margin: 12mm;
     }
     :global(body) {
       background: #fff;
@@ -227,8 +227,30 @@ import { DEPOSIT } from "../lib/booking"
     .doc-actions {
       display: none;
     }
+    /* One A4 page whatever the screen width: print layout ignores the phone breakpoints. */
     .paper {
       padding: 0;
+      gap: 10px;
+      font-size: 10pt;
+      break-inside: avoid;
+    }
+    .paper section {
+      padding: 8px 12px;
+      break-inside: avoid;
+    }
+    .paper__logo {
+      font-size: 22pt;
+    }
+    .paper .paper__grid {
+      grid-template-columns: max-content 1fr max-content 1fr;
+      gap: 2px 12px;
+    }
+    .paper__stamp {
+      font-size: 12pt;
+      padding: 4px 10px;
+    }
+    .paper__terms {
+      font-size: 8pt;
     }
   }
 </style>
