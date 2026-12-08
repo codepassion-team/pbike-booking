@@ -11,7 +11,7 @@ var DEPOSIT = 1000;
 var GIFT_LIMIT = 300;
 var S = { unpaid: "รอโอนเงิน", review: "รอตรวจสลิป", ok: "ยืนยันแล้ว", bad: "สลิปไม่ผ่าน", cancelled: "ยกเลิก" };
 var STATUSES = [S.unpaid, S.review, S.ok, S.bad, S.cancelled];
-var ALLOWED_HOSTS = ["localhost"]; // plus *.workers.dev; add the production domain here
+var ALLOWED_HOSTS = ["booking-pbike.c9n.co", "localhost"]; // plus *.workers.dev
 var MAX_FILE_BYTES = 5 * 1024 * 1024;
 
 // Column order is the contract with the sheet. R and S are formulas set by setup_().

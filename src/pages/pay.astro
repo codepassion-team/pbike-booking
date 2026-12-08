@@ -10,6 +10,8 @@ import { DEPOSIT, MAX_UNITS, promptPayPayload } from "../lib/booking"
 // A QR to the wrong account takes real money, so prod needs the real PromptPay id.
 const promptPayId = import.meta.env.PUBLIC_PROMPTPAY_ID || (import.meta.env.DEV ? "0000000000000" : "")
 if (!promptPayId) throw new Error("PUBLIC_PROMPTPAY_ID is not set for this build")
+// All zeros = placeholder until the company's PromptPay id arrives: it reaches no account, and the page says so.
+const demoQr = /^0+$/.test(promptPayId)
 const units = Array.from({ length: MAX_UNITS }, (_, i) => i + 1)
 // One PNG per possible amount, rendered at build time. PNG, not inline SVG, so a long-press can save it.
 const qrs = await Promise.all(
@@ -53,6 +55,7 @@ const track = ["จองแล้ว", "โอนเงิน & แนบสล
       <form id="pay-form" class="card" novalidate hidden>
         <div class="pay">
           <p class="pay__amount">ยอดโอนจอง <b data-amount>{baht(DEPOSIT)}</b> บาท</p>
+          {demoQr && <p class="err">QR ตัวอย่าง ระบบยังไม่เปิดรับเงินจริง ห้ามโอน</p>}
           <div class="qr">
             {qrs.map((src, i) => <img src={src} data-qr={(i + 1) * DEPOSIT} hidden={i > 0} width="280" height="280" alt={`QR พร้อมเพย์ ยอด ${baht((i + 1) * DEPOSIT)} บาท`} />)}
           </div>
