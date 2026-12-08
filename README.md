@@ -1,0 +1,45 @@
+# จอง DECO RZ5 ออนไลน์ (P-Bike EV)
+
+ฟอร์มจองรถ DECO RZ5 ค่าจอง 1,000 บาท/คัน: กรอกข้อมูล → สแกน QR พร้อมเพย์ (ใส่ยอดให้แล้ว) → แนบสลิปและบัตรประชาชน → ได้รหัสจองและคิว
+Astro (static) + Cloudflare Workers Static Assets + Google Apps Script เป็น backend (Sheet + Drive) โครงเดียวกับ `movie-school`
+
+## รัน / build
+
+```sh
+bun install
+bun run dev      # ไม่ตั้ง PUBLIC_BOOKING_API_URL = ใช้ mock API ในเครื่อง (ไม่เข้า production bundle)
+bun test && bun run check
+bun run build    # production: ต้องมี PUBLIC_PROMPTPAY_ID และ PUBLIC_TURNSTILE_SITE_KEY ไม่งั้น build fail (ตั้งใจ)
+bun run preview  # wrangler dev เสิร์ฟ dist/
+```
+
+## Environment (build variables ใน Cloudflare Workers Builds)
+
+| ตัวแปร | ความหมาย | production |
+| --- | --- | --- |
+| `PUBLIC_BOOKING_API_URL` | URL ของ Apps Script Web App (ลงท้าย `/exec`) ไม่ตั้ง = หน้าเว็บขึ้น "ระบบจองยังไม่พร้อม" | ควรมี |
+| `PUBLIC_PROMPTPAY_ID` | เลขพร้อมเพย์ของบริษัท (เลขผู้เสียภาษี 13 หลัก) QR ถูกสร้างตอน build ทีละยอด 1–3 คัน | ต้องมี |
+| `PUBLIC_TURNSTILE_SITE_KEY` | site key ของ Cloudflare Turnstile dev ใช้ test key ที่ผ่านเสมอ | ต้องมี |
+
+เปลี่ยนเลขพร้อมเพย์ = ต้อง build ใหม่ เพราะ QR อยู่ใน HTML
+
+## ค่าที่ยังรอลูกค้ายืนยัน
+
+อยู่ใน `src/lib/booking.ts` (สี, จำนวนคันสูงสุด, ค่าจอง, 300 คันแรก) แก้แล้วต้องแก้ค่าเดียวกันใน `apps-script/Code.gs` ด้วย `bun test` จะ fail ถ้าสองไฟล์ไม่ตรงกัน
+
+## Turnstile
+
+- หน้าเว็บ: widget + honeypot + submit guard (มีแล้ว)
+- ฝั่ง server: `botGate_` ใน `Code.gs` ตรวจ siteverify และ hostname **ทำงานเมื่อตั้ง `TURNSTILE_SECRET` แล้วเท่านั้น** ก่อนหน้านั้นเหลือแค่ honeypot + validation
+- ลำดับ: สร้าง widget (hostnames = โดเมนจริง, `localhost`) → ตั้ง site key แล้ว deploy เว็บให้เสร็จ → จึงตั้ง `TURNSTILE_SECRET` ใน Script Properties → เพิ่มโดเมนจริงใน `ALLOWED_HOSTS` ของ `Code.gs`
+
+## Backend
+
+ดู [apps-script/README.md](apps-script/README.md)
+
+## ยังไม่ได้ทำ (เพิ่มเมื่อได้สิทธิ์ LINE OA)
+
+- LIFF: เปิดฟอร์มนี้ใน LINE และเก็บ LINE userId
+- ส่งข้อความ LINE ยืนยันเมื่อแอดมินเปลี่ยนสถานะเป็น "ยืนยันแล้ว"
+- Rich menu: รูปอยู่ที่ `src/assets/poster.jpg` (1216×819) แบ่งปุ่ม "แตะจองออนไลน์" (เปิดฟอร์ม) / "สอบถามรายละเอียด" (ส่งข้อความเข้าแชท)
+- ตรวจสลิปอัตโนมัติ (SlipOK/EasySlip) ตอนนี้แอดมินตรวจเองใน Sheet

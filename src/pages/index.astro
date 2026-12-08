@@ -1,0 +1,102 @@
+---
+import QRCode from "qrcode"
+import { Image } from "astro:assets"
+import Base from "../layouts/Base.astro"
+import poster from "../assets/poster.jpg"
+import { COLORS, DEPOSIT, MAX_UNITS, promptPayPayload } from "../lib/booking"
+
+// Cloudflare's always-pass test key in dev; a prod build on it would let every bot through, so fail instead.
+const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || "1x00000000000000000000AA"
+if (import.meta.env.PROD && siteKey.startsWith("1x0")) throw new Error("PUBLIC_TURNSTILE_SITE_KEY is not set for this build")
+// A QR to the wrong account takes real money, so prod needs the real PromptPay id.
+const promptPayId = import.meta.env.PUBLIC_PROMPTPAY_ID || (import.meta.env.DEV ? "0000000000000" : "")
+if (!promptPayId) throw new Error("PUBLIC_PROMPTPAY_ID is not set for this build")
+
+const units = Array.from({ length: MAX_UNITS }, (_, i) => i + 1)
+// One QR per possible amount, rendered at build time: no QR code ships to the browser.
+const qrs = await Promise.all(units.map((n) => QRCode.toString(promptPayPayload(promptPayId, n * DEPOSIT), { type: "svg", margin: 2 })))
+const baht = (n: number) => n.toLocaleString("th-TH")
+---
+
+<Base title="จอง DECO RZ5 ออนไลน์ · P-Bike EV">
+  <main class="wrap">
+    <Image src={poster} alt="DECO RZ5 ราคาพิเศษ 46,900 บาท จอง 1,000 บาท/คัน" class="poster" widths={[600, 1216]} sizes="(max-width: 640px) 100vw, 640px" loading="eager" />
+
+    <p id="status-banner" class="banner" role="status" hidden>
+      <span id="status-msg"></span>
+      <button type="button" id="status-retry" class="link" hidden>ลองใหม่</button>
+    </p>
+    <p id="gift-left" class="gift" hidden>ของแถมมูลค่า 4,000 บาท เหลืออีก <b data-gift-left></b> สิทธิ์</p>
+
+    <form id="booking-form" class="card" novalidate>
+      <h1>จอง DECO RZ5</h1>
+
+      <fieldset>
+        <legend>1. ข้อมูลผู้จอง</legend>
+        <label class="field"><span>ชื่อ-นามสกุล</span><input name="name" required maxlength="100" autocomplete="name" /></label>
+        <label class="field"><span>เบอร์โทรศัพท์</span><input name="phone" type="tel" inputmode="numeric" autocomplete="tel" required placeholder="0812345678" /></label>
+        <label class="field"><span>เลขบัตรประชาชน 13 หลัก</span><input name="nationalId" inputmode="numeric" required maxlength="17" placeholder="1234567890123" /></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>2. รถที่จอง</legend>
+        <div class="field">
+          <span>จำนวนคัน</span>
+          <div class="chips">
+            {units.map((n) => <label class="chip"><input type="radio" name="qty" value={n} checked={n === 1} /><span>{n} คัน</span></label>)}
+          </div>
+        </div>
+        {units.map((n) => (
+          <label class="field" data-unit={n} hidden={n > 1}>
+            <span>สีคันที่ {n}</span>
+            <select name={`color-${n}`} disabled={n > 1}>
+              <option value="">เลือกสี</option>
+              {COLORS.map((c) => <option value={c}>{c}</option>)}
+            </select>
+          </label>
+        ))}
+        <div class="field">
+          <span>ซื้อสด / ผ่อน</span>
+          <div class="chips">
+            <label class="chip"><input type="radio" name="purchase" value="ซื้อสด" /><span>ซื้อสด</span></label>
+            <label class="chip"><input type="radio" name="purchase" value="ผ่อน" /><span>ผ่อน</span></label>
+          </div>
+        </div>
+        <div class="field">
+          <span>ใช้สิทธิ์ "คนละคัน Plus" (ส่วนลด 17,000 บาท)</span>
+          <div class="chips">
+            <label class="chip"><input type="radio" name="konlaKanPlus" value="ใช้" /><span>ใช้</span></label>
+            <label class="chip"><input type="radio" name="konlaKanPlus" value="ไม่ใช้" /><span>ไม่ใช้</span></label>
+          </div>
+          <small>ราคา 46,900 บาท เฉพาะผู้ได้รับสิทธิ์ เมื่อโครงการเปิด ต้องลงทะเบียนตามหลักเกณฑ์ภาครัฐให้สำเร็จ แล้วนำสิทธิ์มาแจ้งร้าน</small>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>3. ชำระค่าจอง</legend>
+        <p class="amount">ยอดโอน <b data-amount>{baht(DEPOSIT)}</b> บาท</p>
+        {qrs.map((svg, i) => <div class="qr" data-qr={i + 1} hidden={i > 0} set:html={svg} />)}
+        <p class="hint">สแกนด้วยแอปธนาคาร (พร้อมเพย์) ยอดเงินถูกใส่ไว้แล้ว · บริษัท พี-ไบค์ จำกัด<br />บนมือถือ: กดค้างที่ QR เพื่อบันทึกรูป แล้วเปิดในแอปธนาคาร</p>
+        <label class="field"><span>แนบสลิปการโอน</span><input name="slip" type="file" accept="image/*" required /></label>
+        <label class="field"><span>แนบรูปบัตรประชาชน</span><input name="idCard" type="file" accept="image/*" required /></label>
+      </fieldset>
+
+      <fieldset>
+        <label class="check"><input type="checkbox" name="acceptTerms" required /><span>ยอมรับเงื่อนไข: ค่าจองหักคืนตอนรับรถ, กำหนดส่งมอบเป็นไปตามแผนของบริษัทฯ, ราคาพิเศษขึ้นกับสิทธิ์คนละคัน Plus, เงื่อนไขเป็นไปตามที่บริษัทฯ กำหนด</span></label>
+        <label class="check"><input type="checkbox" name="acceptPdpa" required /><span>ยินยอมให้ บริษัท พี-ไบค์ จำกัด เก็บชื่อ เบอร์ เลขและรูปบัตรประชาชน เพื่อยืนยันการจองและทำสัญญาซื้อขายเท่านั้น</span></label>
+      </fieldset>
+
+      <div class="hp" aria-hidden="true"><label for="hp-website">Website</label><input id="hp-website" name="website" tabindex="-1" autocomplete="off" /></div>
+      <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+      <div class="cf-turnstile" id="ts-form" data-sitekey={siteKey} data-language="th" data-theme="dark" data-size="flexible"></div>
+      <p class="err" id="bot-err" role="alert" hidden>รอสักครู่ให้ระบบยืนยันว่าคุณไม่ใช่บอท แล้วกดจองอีกครั้ง</p>
+      <p class="err" id="form-error" role="alert" hidden></p>
+      <button type="submit" id="submit" class="btn" disabled>ยืนยันการจอง</button>
+    </form>
+
+    <footer>P-Bike EV · โทร 063-832-3868, 061-603-2888 · LINE @P-bike-eV</footer>
+  </main>
+  <script>
+    import "../scripts/form"
+  </script>
+</Base>
