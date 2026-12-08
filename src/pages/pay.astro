@@ -1,0 +1,91 @@
+---
+import QRCode from "qrcode"
+import Base from "../layouts/Base.astro"
+import Icon from "../components/Icon.astro"
+import Brand from "../components/Brand.astro"
+import Steps from "../components/Steps.astro"
+import Footer from "../components/Footer.astro"
+import { DEPOSIT, MAX_UNITS, promptPayPayload } from "../lib/booking"
+
+// A QR to the wrong account takes real money, so prod needs the real PromptPay id.
+const promptPayId = import.meta.env.PUBLIC_PROMPTPAY_ID || (import.meta.env.DEV ? "0000000000000" : "")
+if (!promptPayId) throw new Error("PUBLIC_PROMPTPAY_ID is not set for this build")
+const units = Array.from({ length: MAX_UNITS }, (_, i) => i + 1)
+// One PNG per possible amount, rendered at build time. PNG, not inline SVG, so a long-press can save it.
+const qrs = await Promise.all(
+  units.map((n) => QRCode.toDataURL(promptPayPayload(promptPayId, n * DEPOSIT), { margin: 1, width: 560, color: { dark: "#080A0C", light: "#FFFFFF" } }))
+)
+const baht = (n: number) => n.toLocaleString("th-TH")
+const track = ["จองแล้ว", "โอนเงิน & แนบสลิป", "เจ้าหน้าที่ตรวจสลิป", "ยืนยันการจอง"]
+---
+
+<Base title="โอนเงินค่าจอง · DECO RZ5">
+  <Brand />
+  <main class="sheet">
+    <p id="loading" class="banner" role="status">กำลังโหลดข้อมูลการจอง…</p>
+
+    <section id="missing" class="card done" hidden>
+      <h1>ไม่พบการจอง</h1>
+      <p class="muted" data-missing-msg>ลิงก์นี้ไม่สมบูรณ์ หรือหมดอายุ</p>
+      <a class="btn" href="/status/"><span class="btn__main"><Icon name="search" size={20} />เช็คสถานะด้วยรหัสจอง</span></a>
+    </section>
+
+    <div id="booking" hidden>
+      <h1 class="title" data-title>โอนเงินค่าจอง</h1>
+      <Steps current={2} />
+
+      <section class="card ticket">
+        <div class="ticket__row">
+          <div>
+            <p class="ticket__label">รหัสจอง</p>
+            <p class="ticket__code" data-f="code"></p>
+          </div>
+          <span class="chip" data-f="status"></span>
+        </div>
+        <p class="ticket__meta">DECO RZ5 · สี<span data-f="color"></span></p>
+        <ol class="track">
+          {track.map((t) => <li>{t}</li>)}
+        </ol>
+        <p class="queue" data-queue hidden></p>
+        <p class="note" data-note hidden></p>
+      </section>
+
+      <form id="pay-form" class="card" novalidate hidden>
+        <div class="pay">
+          <p class="pay__amount">ยอดโอนจอง <b data-amount>{baht(DEPOSIT)}</b> บาท</p>
+          <div class="qr">
+            {qrs.map((src, i) => <img src={src} data-qr={(i + 1) * DEPOSIT} hidden={i > 0} width="280" height="280" alt={`QR พร้อมเพย์ ยอด ${baht((i + 1) * DEPOSIT)} บาท`} />)}
+          </div>
+          <p class="pay__caption">สแกนด้วยแอปธนาคาร <span class="nw">(พร้อมเพย์)</span> ยอดเงินถูกใส่ไว้แล้ว</p>
+          <p class="pay__account"><span class="nw">ธนาคารกรุงเทพ (BBL)</span> · <span class="nw">บริษัท พี-ไบค์ จำกัด</span> <span class="nw">(P-BIKE CO., Ltd.)</span></p>
+          <p class="pay__calc">ค่าจองนี้หักออกจากราคารถ ณ วันรับรถ</p>
+          <p class="pay__howto"><Icon name="phone" size={18} />บนมือถือ: กดค้างที่ QR เพื่อบันทึกรูป แล้วเปิดสแกนในแอปธนาคาร</p>
+        </div>
+
+        <label class="drop">
+          <input name="slip" type="file" accept="image/*" required />
+          <Icon name="receipt" size={22} />
+          <span class="drop__text"><b>แนบสลิปการโอน</b><small data-file>แตะเพื่อเลือกรูปสลิป</small></span>
+          <span class="drop__thumb" hidden></span>
+        </label>
+
+        <div class="hp" aria-hidden="true"><label for="hp-website">Website</label><input id="hp-website" name="website" tabindex="-1" autocomplete="off" /></div>
+        <p class="err" id="form-error" role="alert" hidden></p>
+        <button type="submit" id="submit" class="btn">
+          <span class="btn__main"><Icon name="check" size={22} /><span data-label>ส่งสลิป</span></span>
+          <span class="btn__sub">หลังโอนเงินแล้ว</span>
+        </button>
+      </form>
+
+      <section class="keep">
+        <p><Icon name="link" size={18} /><span><b>เก็บลิงก์นี้ไว้</b> เปิดกลับมาโอนเงินหรือดูสถานะได้ตลอด หรือใช้รหัสจองกับเบอร์โทรที่หน้า <a href="/status/">เช็คสถานะ</a></span></p>
+        <button type="button" class="btn btn--ghost" id="copy-link">คัดลอกลิงก์</button>
+      </section>
+    </div>
+
+    <Footer />
+  </main>
+  <script>
+    import "../scripts/pay"
+  </script>
+</Base>

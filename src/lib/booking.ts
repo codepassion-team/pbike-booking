@@ -1,6 +1,12 @@
 // Values the customer has not confirmed yet live here: change them, rebuild, and mirror them in apps-script/Code.gs.
 export const COLORS = ["ขาว", "เทา", "ดำ"] as const
-export const MAX_UNITS = 3
+// Official colour names (Motor Expo 2026 launch). The sheet stores the Thai value.
+export const COLOR_NAMES: Record<(typeof COLORS)[number], { en: string; hex: string }> = {
+  ขาว: { en: "Glacier White", hex: "#E9ECEE" },
+  เทา: { en: "Misty Gray", hex: "#7C8288" },
+  ดำ: { en: "Obsidian Black", hex: "#141618" }
+}
+export const MAX_UNITS = 1 // confirmed: one unit per booking
 export const DEPOSIT = 1000
 export const GIFT_LIMIT = 300
 

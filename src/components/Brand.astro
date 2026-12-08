@@ -1,0 +1,34 @@
+---
+// Compact brand bar shared by every page; the promo lines only on the booking page.
+interface Props {
+  promo?: boolean
+}
+const { promo = false } = Astro.props
+const perks = [
+  "ฟรีดาวน์* • ไม่ต้องค้ำ*",
+  "ดอกเบี้ยเริ่ม 0.99%/เดือน*",
+  "ผ่อนเริ่มประมาณ 1,441 บาท/เดือน*",
+  "300 คันแรก รับของแถมมูลค่า 4,000 บาท*",
+  "ฟรีทะเบียน + ประกันภัย พ.ร.บ. มูลค่า 1,500 บาท"
+]
+---
+
+<header class="brand">
+  <div class="brand__top">
+    <a class="brand__seller" href="/">P-Bike EV</a>
+    <a class="brand__status" href="/status/">เช็คสถานะการจอง</a>
+  </div>
+  <p class="wordmark" aria-label="DECO RZ5">DECO <span>RZ<em>5</em></span></p>
+  {
+    promo && (
+      <>
+        <p class="price">ราคาพิเศษ <b>46,900</b> บาท*</p>
+        <p class="price__note">ราคาเปิดตัว <s>63,900</s> บาท · ได้รับสิทธิ์คนละคัน Plus 17,000 บาท* · โปรโมชั่นเดียวกับ Motor Expo 2026</p>
+        <details class="perks">
+          <summary>ดูโปรโมชั่นทั้งหมด</summary>
+          <ul>{perks.map((p) => <li>{p}</li>)}</ul>
+        </details>
+      </>
+    )
+  }
+</header>

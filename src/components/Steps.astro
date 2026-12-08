@@ -1,0 +1,19 @@
+---
+// Where the customer is in the two-step booking.
+interface Props {
+  current: 1 | 2
+}
+const { current } = Astro.props
+const steps = ["กรอกข้อมูลจอง", "โอนเงิน & แนบสลิป"]
+---
+
+<ol class="steps" aria-label="ขั้นตอนการจอง">
+  {
+    steps.map((label, i) => (
+      <li data-state={i + 1 < current ? "done" : i + 1 === current ? "current" : "todo"} aria-current={i + 1 === current ? "step" : undefined}>
+        <span class="steps__no">{i + 1}</span>
+        {label}
+      </li>
+    ))
+  }
+</ol>

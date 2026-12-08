@@ -1,0 +1,60 @@
+---
+import Base from "../layouts/Base.astro"
+import Icon from "../components/Icon.astro"
+import Brand from "../components/Brand.astro"
+import Footer from "../components/Footer.astro"
+---
+
+<Base title="เช็คสถานะการจอง · DECO RZ5">
+  <Brand />
+  <main class="sheet">
+    <h1 class="title">เช็คสถานะการจอง</h1>
+    <form id="lookup" class="card" novalidate>
+      <p class="muted">ใช้รหัสจองและเบอร์โทรที่ใช้ตอนจอง เพื่อกลับไปโอนเงินหรือดูสถานะ</p>
+      <label class="field">
+        <span class="label">รหัสจอง</span>
+        <input name="code" required autocomplete="off" autocapitalize="characters" placeholder="RZ5-XXXXXX" />
+      </label>
+      <label class="field">
+        <span class="label">เบอร์โทรศัพท์</span>
+        <input name="phone" type="tel" inputmode="numeric" autocomplete="tel" required maxlength="12" placeholder="081-234-5678" />
+      </label>
+      <p class="err" id="form-error" role="alert" hidden></p>
+      <button type="submit" id="submit" class="btn"><span class="btn__main"><Icon name="search" size={20} /><span data-label>เช็คสถานะ</span></span></button>
+    </form>
+    <p class="muted center">ยังไม่ได้จอง? <a href="/">จอง DECO RZ5</a></p>
+    <Footer />
+  </main>
+  <script>
+    import { findBooking } from "../scripts/api"
+    import { $ } from "../scripts/ui"
+    import { isValidThaiPhone, normalizePhone } from "../lib/booking"
+
+    const form = $<HTMLFormElement>("#lookup")
+    const err = $("#form-error")
+    const submit = $<HTMLButtonElement>("#submit")
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault()
+      const d = new FormData(form)
+      const code = String(d.get("code") ?? "").trim().toUpperCase()
+      const phone = String(d.get("phone") ?? "")
+      const fail = (m: string) => {
+        err.textContent = m
+        err.hidden = false
+      }
+      err.hidden = true
+      if (!/^RZ5-[0-9A-F]{6}$/.test(code)) return fail("รหัสจองมีรูปแบบ RZ5- ตามด้วยตัวอักษร 6 ตัว")
+      if (!isValidThaiPhone(phone)) return fail("เบอร์โทรศัพท์ต้องเป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 0")
+      submit.disabled = true
+      try {
+        const r = await findBooking(code, normalizePhone(phone))
+        if (r.ok) location.assign(`/pay/#t=${r.token}`)
+        else fail(r.message)
+      } catch {
+        fail("เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่")
+      } finally {
+        submit.disabled = false
+      }
+    })
+  </script>
+</Base>

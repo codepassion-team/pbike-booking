@@ -8,7 +8,7 @@ beforeAll(async () => {
   const src = await Bun.file(new URL("./Code.gs", import.meta.url)).text()
   g = {}
   runInNewContext(
-    src + "\nthis.__x = { COLORS, MAX_UNITS, DEPOSIT, GIFT_LIMIT, validateInput_, botGate_, unitsTaken_, queueFor_, closedReason_, safeCell_ };",
+    src + "\nthis.__x = { COLORS, MAX_UNITS, DEPOSIT, GIFT_LIMIT, validateBooking_, botGate_, unitsTaken_, queueOf_, publicView_, closedReason_, safeCell_, normalizePhone_, S };",
     g
   )
   g = g.__x
@@ -24,47 +24,65 @@ const valid = (o = {}) => ({
   name: " สมชาย ใจดี ",
   phone: "081-234 5678",
   nationalId: "1-1017-00230-70-8",
-  qty: 2,
-  colors: ["ขาว", "ดำ"],
+  qty: 1,
+  colors: ["ดำ"],
   purchase: "ผ่อน",
   konlaKanPlus: "ใช้",
   acceptTerms: true,
   acceptPdpa: true,
-  slip: img,
   idCard: img,
   requestId: "abcd1234-ef",
   ...o
 })
 
-describe("validateInput_", () => {
+describe("validateBooking_", () => {
   test("ok, normalized", () => {
-    expect(g.validateInput_(valid())).toMatchObject({ ok: true, name: "สมชาย ใจดี", phone: "0812345678", nationalId: "1101700230708", qty: 2 })
+    expect(g.validateBooking_(valid())).toMatchObject({ ok: true, name: "สมชาย ใจดี", phone: "0812345678", nationalId: "1101700230708", qty: 1 })
   })
   const bad: [string, object][] = [
     ["bad id checksum", { nationalId: "1101700230709" }],
-    ["qty over max", { qty: 4, colors: ["ขาว", "ขาว", "ขาว", "ขาว"] }],
-    ["colors count != qty", { colors: ["ขาว"] }],
-    ["unknown color", { colors: ["ขาว", "ชมพู"] }],
+    ["qty over max", { qty: MAX_UNITS + 1, colors: Array(MAX_UNITS + 1).fill("ขาว") }],
+    ["colors count != qty", { colors: [] }],
+    ["unknown color", { colors: ["ชมพู"] }],
     ["purchase", { purchase: "x" }],
     ["plus", { konlaKanPlus: "" }],
     ["terms", { acceptTerms: false }],
     ["pdpa", { acceptPdpa: "true" }],
-    ["slip not image", { slip: "data:application/pdf;base64,AAAA" }],
+    ["id card not image", { idCard: "data:application/pdf;base64,AAAA" }],
     ["id card missing", { idCard: "" }],
     ["requestId", { requestId: "x" }]
   ]
-  for (const [name, o] of bad) test(name, () => expect(g.validateInput_(valid(o)).error).toBe("invalid-input"))
+  for (const [name, o] of bad) test(name, () => expect(g.validateBooking_(valid(o)).error).toBe("invalid-input"))
 })
 
-describe("queue", () => {
-  test("cancelled rows do not count", () => {
-    expect(g.unitsTaken_([{ status: "รอตรวจสลิป", qty: 2 }, { status: "ยกเลิก", qty: 3 }, { status: "ยืนยันแล้ว", qty: 1 }])).toBe(3)
+describe("queue (by slip time)", () => {
+  const r = (status: string, slipAt: string, qty = 1) => ({ status, slipAt, qty })
+  test("only slipped, non-rejected, non-cancelled rows hold a place", () => {
+    const rows = [r(g.S.unpaid, ""), r(g.S.review, "2026-12-08T10:00:00Z"), r(g.S.bad, "2026-12-08T09:00:00Z"), r(g.S.cancelled, "2026-12-08T08:00:00Z"), r(g.S.ok, "2026-12-08T11:00:00Z")]
+    expect(g.unitsTaken_(rows)).toBe(2)
   })
-  test("gift split at the limit", () => {
-    expect(g.queueFor_(0, 1)).toEqual({ queueFrom: 1, queueTo: 1, giftUnits: 1 })
-    expect(g.queueFor_(GIFT_LIMIT - 1, 3)).toEqual({ queueFrom: GIFT_LIMIT, queueTo: GIFT_LIMIT + 2, giftUnits: 1 })
-    expect(g.queueFor_(GIFT_LIMIT + 5, 2).giftUnits).toBe(0)
+  test("ordered by slip time, not booking order", () => {
+    const late = r(g.S.review, "2026-12-08T12:00:00Z")
+    const early = r(g.S.ok, "2026-12-08T09:00:00Z")
+    const rows = [late, r(g.S.unpaid, ""), early]
+    expect(g.queueOf_(rows, early)).toMatchObject({ queueFrom: 1, giftUnits: 1 })
+    expect(g.queueOf_(rows, late)).toMatchObject({ queueFrom: 2, giftUnits: 1 })
+    expect(g.queueOf_(rows, rows[1])).toBe(null)
   })
+  test("no gift past the limit", () => {
+    const rows = Array.from({ length: GIFT_LIMIT + 1 }, (_, i) => r(g.S.review, new Date(Date.UTC(2026, 11, 8, 0, 0, i)).toISOString()))
+    expect(g.queueOf_(rows, rows[GIFT_LIMIT - 1]).giftUnits).toBe(1)
+    expect(g.queueOf_(rows, rows[GIFT_LIMIT]).giftUnits).toBe(0)
+  })
+  test("public view hides personal data and says whether to pay", () => {
+    const row = { code: "RZ5-ABC123", status: g.S.unpaid, amount: 1000, color: "ดำ", token: "t", slipAt: "", qty: 1, phone: "0812345678" }
+    const v = g.publicView_([row], row)
+    expect(v).toMatchObject({ bookingCode: "RZ5-ABC123", canPay: true, amount: 1000 })
+    expect(v.phone).toBeUndefined()
+    expect(v.queueFrom).toBeUndefined()
+    expect(g.publicView_([row], { ...row, status: g.S.bad }).canPay).toBe(true)
+  })
+  test("phone read back from a number cell keeps its 0", () => expect(g.normalizePhone_(812345678)).toBe("0812345678"))
 })
 
 describe("closedReason_", () => {
