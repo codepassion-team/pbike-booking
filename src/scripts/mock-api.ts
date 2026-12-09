@@ -19,7 +19,6 @@ const view = (r: Row): Booking => ({
   status: r.status,
   amount: DEPOSIT,
   color: r.color,
-  canPay: r.status === "รอโอนเงิน" || r.status === "สลิปไม่ผ่าน",
   ...(r.queue && { queueFrom: r.queue, queueTo: r.queue, giftUnits: r.queue <= GIFT_LIMIT ? 1 : 0 })
 })
 
@@ -30,7 +29,7 @@ export async function mockStatus(): Promise<Status> {
 
 export async function mockBook(req: BookReq) {
   await delay()
-  if (!isValidName(req.name) || !isValidThaiPhone(req.phone) || !isValidNationalId(req.nationalId) || !req.idCard) {
+  if (!isValidName(req.name) || !isValidThaiPhone(req.phone) || !isValidNationalId(req.nationalId) || !req.idCard || !req.slip) {
     return { ok: false, error: "invalid-input", message: "ข้อมูลไม่ถูกต้อง" } as Fail
   }
   const row: Row = {
@@ -38,9 +37,11 @@ export async function mockBook(req: BookReq) {
     token: crypto.randomUUID().replace(/-/g, ""),
     phone: normalizePhone(req.phone),
     color: req.colors.join(", "),
-    status: "รอโอนเงิน",
-    req: { ...req, idCard: "" },
-    bookedAt: new Date().toISOString()
+    status: "รอตรวจสลิป",
+    queue: taken() + 1,
+    req: { ...req, idCard: "", slip: "" },
+    bookedAt: new Date().toISOString(),
+    slipAt: new Date().toISOString()
   }
   save([...load(), row])
   return { ok: true as const, bookingCode: row.code, token: row.token }
@@ -50,18 +51,6 @@ export async function mockGet(q: { token?: string; code?: string; phone?: string
   await delay()
   const r = load().find((r) => (q.token ? r.token === q.token : r.code === q.code?.toUpperCase() && r.phone === normalizePhone(q.phone ?? "")))
   return r ? view(r) : notFound
-}
-
-export async function mockSlip(token: string): Promise<Booking | Fail> {
-  await delay()
-  const rows = load()
-  const r = rows.find((r) => r.token === token)
-  if (!r) return notFound
-  r.queue = taken() + 1
-  r.status = "รอตรวจสลิป"
-  r.slipAt = new Date().toISOString()
-  save(rows)
-  return view(r)
 }
 
 export async function mockDoc(token: string): Promise<BookingDoc | Fail> {

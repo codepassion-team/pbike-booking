@@ -14,21 +14,21 @@ P-Bike staff are the second audience: they verify slips and ID cards in the Goog
 
 ## Product Purpose
 
-Replace booking by chat (customer sends slip and details in Facebook/LINE chat, staff type it up) with one form: details, colour per unit, PromptPay deposit with the amount pre-filled, slip and ID card upload. Success = a booking row the staff can verify without asking the customer anything, and a booking code plus queue number the customer can keep.
+Replace booking by chat (customer sends slip and details in Facebook/LINE chat, staff type it up) with one form: details, colour per unit, deposit by static QR with the amount typed by the customer, slip and ID card upload. Success = a booking row the staff can verify without asking the customer anything, and a booking code plus queue number the customer can keep.
 
 ## Operating Context
 
 - Deposit 1,000 THB per unit, deducted at delivery. One unit per booking (confirmed); more than one model may come later (unconfirmed).
-- Two steps: book (details + ID card, status รอโอนเงิน) then pay (PromptPay QR + slip). Customers return by private link or booking code + phone.
+- Two steps: details (browser only) then pay (QR + slip), one POST creates the row as รอตรวจสลิป. Customers return by private link or booking code + phone.
 - First 300 units get a 4,000 THB gift, queued by slip time (unpaid, rejected and cancelled bookings hold no place). The count is shown live.
 - Price 46,900 THB applies only with the government "คนละคัน Plus" 17,000 THB subsidy (launch price 63,900 THB).
 - Delivery date follows the company's production plan (assembled in Thailand, tied to the government scheme).
-- Staff work the Sheet: status `รอโอนเงิน / รอตรวจสลิป / ยืนยันแล้ว / สลิปไม่ผ่าน / ยกเลิก`.
+- Staff work the Sheet: status `รอตรวจสลิป / ยืนยันแล้ว / สลิปไม่ผ่าน / ยกเลิก`.
 
 ## Capabilities and Constraints
 
 - Astro static site on Cloudflare Workers; Google Apps Script backend writing to Sheets and Drive.
-- PromptPay QR generated at build time per amount; the PromptPay ID is the company's.
+- Static company QR (public/pay-qr.png); the amount cannot be embedded, so the page tells the customer to type it in the bank app.
 - Colours: Glacier White (ขาว), Misty Gray (เทา), Obsidian Black (ดำ).
 - ID card images are personal data (PDPA): explicit consent checkbox, private Drive folder.
 - Undecided: production domain, LIFF/LINE messaging, refund policy if the subsidy is not granted.

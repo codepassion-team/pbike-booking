@@ -6,9 +6,6 @@ import Steps from "../components/Steps.astro"
 import Footer from "../components/Footer.astro"
 import { COLORS, COLOR_NAMES, GIFT_LIMIT, MAX_UNITS } from "../lib/booking"
 
-// Cloudflare's always-pass test key in dev; a prod build on it would let every bot through, so fail instead.
-const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || "1x00000000000000000000AA"
-if (import.meta.env.PROD && siteKey.startsWith("1x0")) throw new Error("PUBLIC_TURNSTILE_SITE_KEY is not set for this build")
 const units = Array.from({ length: MAX_UNITS }, (_, i) => i + 1)
 ---
 
@@ -126,13 +123,10 @@ const units = Array.from({ length: MAX_UNITS }, (_, i) => i + 1)
       </div>
 
       <div class="hp" aria-hidden="true"><label for="hp-website">Website</label><input id="hp-website" name="website" tabindex="-1" autocomplete="off" /></div>
-      <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
-      <div class="cf-turnstile" id="ts-form" data-sitekey={siteKey} data-language="th" data-theme="dark" data-size="flexible"></div>
-      <p class="err" id="bot-err" role="alert" hidden>รอสักครู่ให้ระบบยืนยันว่าคุณไม่ใช่บอท แล้วกดจองอีกครั้ง</p>
       <p class="err" id="form-error" role="alert" hidden></p>
 
       <button type="submit" id="submit" class="btn" disabled>
-        <span class="btn__main"><span data-label>จองและไปขั้นโอนเงิน</span><Icon name="arrow" size={22} /></span>
+        <span class="btn__main"><span data-label>ไปขั้นโอนเงิน</span><Icon name="arrow" size={22} /></span>
         <span class="btn__sub">ขั้นต่อไป: โอนค่าจอง 1,000 บาท &amp; แนบสลิป</span>
       </button>
       <p class="muted center" id="submit-hint" hidden>กรอกข้อมูลและติ๊กยอมรับให้ครบ ปุ่มจองจึงจะกดได้</p>

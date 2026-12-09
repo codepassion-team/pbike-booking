@@ -1,5 +1,6 @@
-import { NotReadyError, getBooking, sendSlip, type Booking } from "./api"
-import { $, showFile, toJpeg } from "./ui"
+import { DRAFT_KEY, NotReadyError, book, getBooking, type Booking, type Draft } from "./api"
+import { $, resetTurnstile, showFile, toJpeg } from "./ui"
+import { DEPOSIT } from "../lib/booking"
 
 const token = new URLSearchParams(location.hash.slice(1)).get("t") ?? ""
 const form = $<HTMLFormElement>("#pay-form")
@@ -8,16 +9,15 @@ const formError = $("#form-error")
 const set = (k: string, v: string) => ($(`[data-f="${k}"]`).textContent = v)
 
 // Which of the four track steps are done for each status; the next one is current.
-const DONE: Record<Booking["status"], number> = { รอโอนเงิน: 1, สลิปไม่ผ่าน: 1, รอตรวจสลิป: 2, ยืนยันแล้ว: 4, ยกเลิก: 0 }
+const DONE: Record<Booking["status"], number> = { สลิปไม่ผ่าน: 1, รอตรวจสลิป: 2, ยืนยันแล้ว: 4, ยกเลิก: 0 }
 const TITLE: Record<Booking["status"], string> = {
-  รอโอนเงิน: "โอนเงินค่าจอง",
-  สลิปไม่ผ่าน: "แนบสลิปใหม่",
+  สลิปไม่ผ่าน: "สลิปไม่ผ่านการตรวจ",
   รอตรวจสลิป: "ได้รับสลิปแล้ว",
   ยืนยันแล้ว: "ยืนยันการจองแล้ว",
   ยกเลิก: "การจองถูกยกเลิก"
 }
 const NOTE: Partial<Record<Booking["status"], string>> = {
-  สลิปไม่ผ่าน: "สลิปก่อนหน้าตรวจไม่ผ่าน กรุณาโอนให้ตรงยอดแล้วแนบสลิปใหม่ หรือติดต่อเจ้าหน้าที่",
+  สลิปไม่ผ่าน: "สลิปตรวจไม่ผ่าน กรุณาติดต่อเจ้าหน้าที่ 063-832-3868",
   รอตรวจสลิป: "เจ้าหน้าที่จะตรวจสลิปและติดต่อกลับเพื่อยืนยันการจอง",
   ยืนยันแล้ว: "เจ้าหน้าที่จะติดต่อนัดทำสัญญาและรับรถ",
   ยกเลิก: "หากมีข้อสงสัย กรุณาติดต่อ 063-832-3868"
@@ -50,13 +50,12 @@ function render(b: Booking) {
   note.hidden = !NOTE[b.status]
   note.dataset.tone = b.status === "สลิปไม่ผ่าน" ? "bad" : ""
 
-  form.hidden = !b.canPay
+  form.hidden = true
   // The document exists once the slip is in, which is exactly when the booking holds a queue place.
   const doc = $<HTMLAnchorElement>("#doc-link")
   doc.hidden = !b.queueFrom
   doc.href = `/doc/#t=${token}`
   $("[data-amount]").textContent = b.amount.toLocaleString("th-TH")
-  for (const img of document.querySelectorAll<HTMLElement>("[data-qr]")) img.hidden = Number(img.dataset.qr) !== b.amount
 }
 
 function missing(msg?: string) {
@@ -65,8 +64,29 @@ function missing(msg?: string) {
   if (msg) $("[data-missing-msg]").textContent = msg
 }
 
+const readDraft = (): Draft | null => {
+  try {
+    return JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? "null")
+  } catch {
+    return null
+  }
+}
+const draft = token ? null : readDraft()
+
+// Step 2: nothing is booked yet. Show the amount to type in; the slip + draft go out in one POST.
+function renderDraft(d: Draft) {
+  $("#loading").hidden = true
+  $("#booking").hidden = false
+  $("[data-title]").textContent = "โอนเงินค่าจอง"
+  document.querySelector<HTMLElement>(".ticket")!.hidden = true
+  $("#keep").hidden = true
+  form.hidden = false
+  const amount = d.qty * DEPOSIT
+  $("[data-amount]").textContent = amount.toLocaleString("th-TH")
+}
+
 async function load() {
-  if (!token) return missing()
+  if (!token) return draft ? renderDraft(draft) : missing()
   try {
     const r = await getBooking(token)
     if (r.ok) render(r)
@@ -91,10 +111,13 @@ form.addEventListener("submit", async (e) => {
     formError.hidden = false
   }
   if (!slip?.size) return fail("กรุณาแนบรูปสลิปการโอน")
+  const botToken = String(d.get("cf-turnstile-response") ?? "")
+  $("#bot-err").hidden = !!botToken
+  if (!botToken) return
 
   submit.disabled = true
   const label = $("[data-label]", submit)
-  label.textContent = "กำลังส่งสลิป…"
+  label.textContent = "กำลังส่งการจอง…"
   submit.setAttribute("aria-busy", "true")
   try {
     let jpeg: string
@@ -103,17 +126,29 @@ form.addEventListener("submit", async (e) => {
     } catch {
       return fail("อ่านไฟล์รูปไม่ได้ กรุณาแนบเป็นรูปภาพ (JPG หรือ PNG)")
     }
-    const r = await sendSlip(token, jpeg, String(d.get("website") ?? ""))
+    const r = await book({ ...draft!, slip: jpeg, website: String(d.get("website") ?? ""), "cf-turnstile-response": botToken })
     if (r.ok) {
-      render(r)
-      scrollTo({ top: 0, behavior: "smooth" })
-    } else fail(r.message)
-  } catch {
-    fail("เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่")
+      sessionStorage.removeItem(DRAFT_KEY)
+      location.replace(`/pay/#t=${r.token}`) // hash-only change: the hashchange handler reloads into the status view
+      return
+    }
+    fail(r.message)
+    resetTurnstile() // the token is single-use, spent or not
+  } catch (err) {
+    fail(err instanceof NotReadyError ? "ระบบจองยังไม่พร้อม" : "เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่")
+    resetTurnstile()
   } finally {
-    label.textContent = "ส่งสลิป"
+    label.textContent = "ยืนยันการจอง"
     submit.removeAttribute("aria-busy")
     submit.disabled = false
+  }
+})
+
+// Back keeps the typed fields (bfcache); a fresh "/" would lose them and the ID photo.
+$("#edit-link").addEventListener("click", (e) => {
+  if (history.length > 1) {
+    e.preventDefault()
+    history.back()
   }
 })
 

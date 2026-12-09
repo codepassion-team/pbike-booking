@@ -72,10 +72,18 @@ a {
   font-size: 0.8rem;
   color: var(--steel);
 }
-.brand__seller {
-  font: 700 0.95rem var(--display);
-  color: var(--platinum);
-  letter-spacing: 0.02em;
+.brand__logos {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  background: #fff;
+  border-radius: 8px;
+}
+.brand__logos img {
+  height: 28px;
+  width: auto;
+  display: block;
 }
 .wordmark {
   margin: 14px 0 6px;
@@ -674,7 +682,7 @@ small,
   color: var(--platinum);
   text-decoration-color: var(--rule-strong);
 }
-.brand__seller {
+.brand__logos {
   text-decoration: none;
 }
 .btn__main svg:last-child:not(:first-child) {
@@ -808,7 +816,6 @@ small,
   border: 1px solid var(--rule-strong);
   color: var(--platinum);
 }
-.chip[data-status="รอโอนเงิน"],
 .chip[data-status="สลิปไม่ผ่าน"] {
   border-color: #6b2226;
   color: var(--red-ink);
