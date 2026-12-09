@@ -1,8 +1,8 @@
 // DECO RZ5 online booking backend: Google Apps Script Web App bound to the bookings sheet.
 // Setup: apps-script/README.md. Keep COLORS / MAX_UNITS / DEPOSIT / GIFT_LIMIT in sync with src/lib/booking.ts.
 //
-// Two steps: POST action "book" creates the booking (status รอโอนเงิน, no queue yet) and returns a private token.
-// POST action "slip" attaches the transfer slip; that moment gives the booking its queue number for the 300-unit gift.
+// One write: POST action "book" carries the form, the ID card and the transfer slip. The row is born paid
+// (status รอตรวจสลิป) and that moment gives it its queue number for the 300-unit gift. The browser keeps step 1 in sessionStorage.
 // n8n (docs/n8n/pbike-send-email.json) polls GET ?mail=pending and emails the booking document link, then POSTs "mailed".
 
 var SHEET_NAME = "Bookings";
@@ -10,8 +10,8 @@ var COLORS = ["ขาว", "เทา", "ดำ"];
 var MAX_UNITS = 1;
 var DEPOSIT = 1000;
 var GIFT_LIMIT = 300;
-var S = { unpaid: "รอโอนเงิน", review: "รอตรวจสลิป", ok: "ยืนยันแล้ว", bad: "สลิปไม่ผ่าน", cancelled: "ยกเลิก" };
-var STATUSES = [S.unpaid, S.review, S.ok, S.bad, S.cancelled];
+var S = { review: "รอตรวจสลิป", ok: "ยืนยันแล้ว", bad: "สลิปไม่ผ่าน", cancelled: "ยกเลิก" };
+var STATUSES = [S.review, S.ok, S.bad, S.cancelled];
 var ALLOWED_HOSTS = ["booking-pbike.c9n.co", "localhost"]; // plus *.workers.dev
 var MAX_FILE_BYTES = 5 * 1024 * 1024;
 
@@ -68,11 +68,13 @@ function validateBooking_(b) {
   if (b.acceptTerms !== true || b.acceptPdpa !== true) return fail_("invalid-input", "กรุณายอมรับเงื่อนไขและการเก็บข้อมูล");
   var idCard = parseImage_(b.idCard);
   if (!idCard) return fail_("invalid-input", "กรุณาแนบรูปบัตรประชาชน (ไฟล์รูป ไม่เกิน 5MB)");
+  var slip = parseImage_(b.slip);
+  if (!slip) return fail_("invalid-input", "กรุณาแนบสลิปการโอน (ไฟล์รูป ไม่เกิน 5MB)");
   var requestId = str_(b.requestId);
   if (!/^[\w-]{8,64}$/.test(requestId)) return fail_("invalid-input", "คำขอไม่ถูกต้อง กรุณาโหลดหน้าใหม่");
   return {
     ok: true, name: name, phone: phone, email: email, nationalId: nationalId, qty: qty, colors: colors,
-    purchase: purchase, konlaKanPlus: plus, idCard: idCard, requestId: requestId
+    purchase: purchase, konlaKanPlus: plus, idCard: idCard, slip: slip, requestId: requestId
   };
 }
 
@@ -141,7 +143,6 @@ function queueOf_(rows, row) {
 // What the customer may see about their own booking. No name, ID or phone.
 function publicView_(rows, row) {
   var v = { ok: true, bookingCode: row.code, status: row.status, amount: Number(row.amount), color: row.color, token: row.token };
-  v.canPay = row.status === S.unpaid || row.status === S.bad;
   var q = queueOf_(rows, row);
   if (q) { v.queueFrom = q.queueFrom; v.queueTo = q.queueTo; v.giftUnits = q.giftUnits; }
   return v;
@@ -304,7 +305,7 @@ function doGet(e) {
     }
     if (p.t || p.code) {
       var row = p.t ? findRow_(rows, "token", p.t) : findRow_(rows, "code", str_(p.code).toUpperCase());
-      if (!row || (!p.t && row.phone !== normalizePhone_(p.phone))) return json_(fail_("not-found", "ไม่พบการจอง กรุณาตรวจสอบรหัสจองและเบอร์โทรศัพท์"));
+      if (!row || !row.slipAt || (!p.t && row.phone !== normalizePhone_(p.phone))) return json_(fail_("not-found", "ไม่พบการจอง กรุณาตรวจสอบรหัสจองและเบอร์โทรศัพท์"));
       return json_(publicView_(rows, row));
     }
     var reason = closedReason_(ctx_());
@@ -317,7 +318,6 @@ function doGet(e) {
 function doPost(e) {
   try {
     var body = JSON.parse((e && e.postData && e.postData.contents) || "{}");
-    if (body.action === "slip") return json_(attachSlip_(body));
     if (body.action === "mailed") return json_(markMailed_(body, (e && e.parameter) || {}));
     return json_(book_(body));
   } catch (err) {
@@ -339,6 +339,7 @@ function book_(body) {
   // File first, outside the lock: Drive is slow and a stray file is harmless.
   var code = newCode_();
   var idUrl = saveImage_(input.idCard, code + "-idcard", "บัตรประชาชน");
+  var slipUrl = saveImage_(input.slip, code + "-slip", "สลิป");
   var token = Utilities.getUuid().replace(/-/g, "") + Utilities.getUuid().replace(/-/g, "").slice(0, 8);
 
   var lock = LockService.getScriptLock();
@@ -346,40 +347,13 @@ function book_(body) {
   try {
     dup = findRow_(readRows_(sheet), "requestId", input.requestId); // a retry that raced the first attempt
     if (dup) return { ok: true, bookingCode: dup.code, token: dup.token };
+    var now = new Date();
     sheet.getRange(lastRow_(sheet) + 1, 1, 1, HEADERS.length).setValues([[
-      new Date(), code, S.unpaid, safeCell_(input.name), input.phone, safeCell_(input.email), input.nationalId, input.qty,
-      input.colors.join(", "), input.purchase, input.konlaKanPlus, input.qty * DEPOSIT, idUrl, "", "", "", "", input.requestId, token
+      now, code, S.review, safeCell_(input.name), input.phone, safeCell_(input.email), input.nationalId, input.qty,
+      input.colors.join(", "), input.purchase, input.konlaKanPlus, input.qty * DEPOSIT, idUrl, now, slipUrl, "", "", input.requestId, token
     ]]);
     SpreadsheetApp.flush();
     return { ok: true, bookingCode: code, token: token };
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-function attachSlip_(body) {
-  if (str_(body.website)) return fail_("bot-honeypot", "ส่งข้อมูลไม่สำเร็จ");
-  var slip = parseImage_(body.slip);
-  if (!slip) return fail_("invalid-input", "กรุณาแนบสลิปการโอน (ไฟล์รูป ไม่เกิน 5MB)");
-  var sheet = getSheet_();
-  var row = findRow_(readRows_(sheet), "token", body.token);
-  if (!row) return fail_("not-found", "ไม่พบการจอง กรุณาเปิดลิงก์จากหน้าจองอีกครั้ง");
-  if (row.status !== S.unpaid && row.status !== S.bad) return fail_("not-payable", "การจองนี้แนบสลิปแล้ว");
-
-  var slipUrl = saveImage_(slip, row.code + "-slip-" + Date.now(), "สลิป");
-  var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
-  try {
-    var rows = readRows_(sheet);
-    row = findRow_(rows, "token", body.token);
-    if (row.status !== S.unpaid && row.status !== S.bad) return publicView_(rows, row); // double submit
-    var now = new Date();
-    sheet.getRange(row.row, COL.status).setValue(S.review);
-    sheet.getRange(row.row, COL.slipAt, 1, 2).setValues([[now, slipUrl]]);
-    SpreadsheetApp.flush();
-    row.status = S.review;
-    row.slipAt = now;
-    return publicView_(rows, row);
   } finally {
     lock.releaseLock();
   }

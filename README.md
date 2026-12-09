@@ -1,6 +1,6 @@
 # จอง DECO RZ5 ออนไลน์ (P-Bike EV)
 
-ระบบจอง DECO RZ5 ค่าจอง 1,000 บาท (1 คัน/การจอง) แบ่ง 2 ขั้น: `/` กรอกข้อมูล + รูปบัตร → `/pay/` สแกน QR พร้อมเพย์ (ใส่ยอดให้แล้ว) + แนบสลิป → ได้คิว และดูสถานะได้ตลอดจากลิงก์ส่วนตัว หรือ `/status/` (รหัสจอง + เบอร์)
+ระบบจอง DECO RZ5 ค่าจอง 1,000 บาท (1 คัน/การจอง) แบ่ง 2 ขั้น: `/` กรอกข้อมูล + รูปบัตร (เก็บในเบราว์เซอร์ ยังไม่ส่งอะไร) → `/pay/` สแกน QR บริษัท กรอกยอดเอง + แนบสลิป + กดยืนยัน (ส่งครั้งเดียว สร้างแถว `รอตรวจสลิป`) → ได้คิว และดูสถานะได้ตลอดจากลิงก์ส่วนตัว หรือ `/status/` (รหัสจอง + เบอร์)
 Astro (static) + Cloudflare Workers Static Assets + Google Apps Script เป็น backend (Sheet + Drive) โครงเดียวกับ `movie-school`
 
 ## รัน / build
@@ -9,7 +9,7 @@ Astro (static) + Cloudflare Workers Static Assets + Google Apps Script เป็
 bun install
 bun run dev      # ไม่ตั้ง PUBLIC_BOOKING_API_URL = ใช้ mock API ในเครื่อง (ไม่เข้า production bundle)
 bun test && bun run check
-bun run build    # production: ต้องมี PUBLIC_PROMPTPAY_ID และ PUBLIC_TURNSTILE_SITE_KEY ไม่งั้น build fail (ตั้งใจ)
+bun run build    # production: ต้องมี PUBLIC_TURNSTILE_SITE_KEY ไม่งั้น build fail (ตั้งใจ)
 bun run preview  # wrangler dev เสิร์ฟ dist/
 ```
 
@@ -18,10 +18,9 @@ bun run preview  # wrangler dev เสิร์ฟ dist/
 | ตัวแปร | ความหมาย | production |
 | --- | --- | --- |
 | `PUBLIC_BOOKING_API_URL` | URL ของ Apps Script Web App (ลงท้าย `/exec`) ไม่ตั้ง = หน้าเว็บขึ้น "ระบบจองยังไม่พร้อม" | ควรมี |
-| `PUBLIC_PROMPTPAY_ID` | เลขพร้อมเพย์ของบริษัท (เลขผู้เสียภาษี 13 หลัก) QR ถูกสร้างตอน build ทีละยอด 1–3 คัน | ต้องมี |
 | `PUBLIC_TURNSTILE_SITE_KEY` | site key ของ Cloudflare Turnstile dev ใช้ test key ที่ผ่านเสมอ | ต้องมี |
 
-เปลี่ยนเลขพร้อมเพย์ = ต้อง build ใหม่ เพราะ QR อยู่ใน HTML
+QR รับเงินคือรูป `public/pay-qr.png` (QR คงที่ของบริษัท ใส่ยอดไม่ได้ ลูกค้ากรอกยอดเอง) เปลี่ยนบัญชี = เปลี่ยนไฟล์นี้
 
 ## ค่าที่ยังรอลูกค้ายืนยัน
 

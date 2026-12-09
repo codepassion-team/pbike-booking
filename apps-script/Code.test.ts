@@ -32,6 +32,7 @@ const valid = (o = {}) => ({
   acceptTerms: true,
   acceptPdpa: true,
   idCard: img,
+  slip: img,
   requestId: "abcd1234-ef",
   ...o
 })
@@ -53,6 +54,8 @@ describe("validateBooking_", () => {
     ["pdpa", { acceptPdpa: "true" }],
     ["id card not image", { idCard: "data:application/pdf;base64,AAAA" }],
     ["id card missing", { idCard: "" }],
+    ["slip missing", { slip: "" }],
+    ["slip not image", { slip: "data:application/pdf;base64,AAAA" }],
     ["requestId", { requestId: "x" }]
   ]
   for (const [name, o] of bad) test(name, () => expect(g.validateBooking_(valid(o)).error).toBe("invalid-input"))
@@ -61,13 +64,13 @@ describe("validateBooking_", () => {
 describe("queue (by slip time)", () => {
   const r = (status: string, slipAt: string, qty = 1) => ({ status, slipAt, qty })
   test("only slipped, non-rejected, non-cancelled rows hold a place", () => {
-    const rows = [r(g.S.unpaid, ""), r(g.S.review, "2026-12-08T10:00:00Z"), r(g.S.bad, "2026-12-08T09:00:00Z"), r(g.S.cancelled, "2026-12-08T08:00:00Z"), r(g.S.ok, "2026-12-08T11:00:00Z")]
+    const rows = [r(g.S.review, ""), r(g.S.review, "2026-12-08T10:00:00Z"), r(g.S.bad, "2026-12-08T09:00:00Z"), r(g.S.cancelled, "2026-12-08T08:00:00Z"), r(g.S.ok, "2026-12-08T11:00:00Z")]
     expect(g.unitsTaken_(rows)).toBe(2)
   })
   test("ordered by slip time, not booking order", () => {
     const late = r(g.S.review, "2026-12-08T12:00:00Z")
     const early = r(g.S.ok, "2026-12-08T09:00:00Z")
-    const rows = [late, r(g.S.unpaid, ""), early]
+    const rows = [late, r(g.S.review, ""), early]
     expect(g.queueOf_(rows, early)).toMatchObject({ queueFrom: 1, giftUnits: 1 })
     expect(g.queueOf_(rows, late)).toMatchObject({ queueFrom: 2, giftUnits: 1 })
     expect(g.queueOf_(rows, rows[1])).toBe(null)
@@ -77,13 +80,13 @@ describe("queue (by slip time)", () => {
     expect(g.queueOf_(rows, rows[GIFT_LIMIT - 1]).giftUnits).toBe(1)
     expect(g.queueOf_(rows, rows[GIFT_LIMIT]).giftUnits).toBe(0)
   })
-  test("public view hides personal data and says whether to pay", () => {
-    const row = { code: "RZ5-ABC123", status: g.S.unpaid, amount: 1000, color: "ดำ", token: "t", slipAt: "", qty: 1, phone: "0812345678" }
+  test("public view hides personal data", () => {
+    const row = { code: "RZ5-ABC123", status: g.S.review, amount: 1000, color: "ดำ", token: "t", slipAt: "", qty: 1, phone: "0812345678" }
     const v = g.publicView_([row], row)
-    expect(v).toMatchObject({ bookingCode: "RZ5-ABC123", canPay: true, amount: 1000 })
+    expect(v).toMatchObject({ bookingCode: "RZ5-ABC123", amount: 1000 })
     expect(v.phone).toBeUndefined()
     expect(v.queueFrom).toBeUndefined()
-    expect(g.publicView_([row], { ...row, status: g.S.bad }).canPay).toBe(true)
+    expect(v.canPay).toBeUndefined()
   })
   test("document view only adds the owner's details, with the id masked", () => {
     const row = { code: "RZ5-ABC123", status: g.S.review, amount: 1000, color: "ดำ", token: "t", slipAt: "2026-12-08T10:00:00Z", qty: 1, name: "สมชาย", phone: "0812345678", email: "a@b.co", nationalId: "1101700230708" }
@@ -93,7 +96,7 @@ describe("queue (by slip time)", () => {
     const row = { status: g.S.review, slipAt: "2026-12-08T10:00:00Z", qty: 1, email: "a@b.co", token: "t", emailedAt: "" }
     expect(g.needsMail_(row)).toBe(true)
     expect(g.needsMail_({ ...row, emailedAt: "2026-12-08T10:02:00Z" })).toBe(false)
-    expect(g.needsMail_({ ...row, slipAt: "", status: g.S.unpaid })).toBe(false)
+    expect(g.needsMail_({ ...row, slipAt: "" })).toBe(false)
     expect(g.needsMail_({ ...row, token: "" })).toBe(false)
   })
   test("n8n key: unset never matches", () => {

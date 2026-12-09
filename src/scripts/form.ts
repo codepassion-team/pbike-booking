@@ -1,16 +1,13 @@
-import { NotReadyError, book, getStatus } from "./api"
-import { $, resetTurnstile, showFile, toJpeg } from "./ui"
+import { DRAFT_KEY, NotReadyError, getStatus, type Draft } from "./api"
+import { $, showFile, toJpeg } from "./ui"
 import { GIFT_LIMIT, MAX_UNITS, isValidEmail, isValidName, isValidNationalId, isValidThaiPhone, normalizeNationalId, normalizePhone } from "../lib/booking"
 
 const form = $<HTMLFormElement>("#booking-form")
 const submit = $<HTMLButtonElement>("#submit")
 const formError = $("#form-error")
-const botError = $("#bot-err")
 const banner = $("#status-banner")
 const retry = $<HTMLButtonElement>("#status-retry")
 
-// One id per page load: a retry after a network drop is recognised by the server, not booked twice.
-const requestId = crypto.randomUUID()
 let open = false
 
 const showBanner = (msg: string, canRetry = false) => {
@@ -108,14 +105,10 @@ form.addEventListener("submit", async (e) => {
   const colors = Array.from({ length: n }, (_, i) => s(`color-${i + 1}`))
   const idCard = d.get("idCard") as File
 
-  const token = s("cf-turnstile-response")
-  botError.hidden = !!token
-  if (!token) return
-
   submit.disabled = true
   const label = submit.querySelector("[data-label]")!
   const idle = label.textContent
-  label.textContent = "กำลังบันทึกการจอง…"
+  label.textContent = "กำลังเตรียมข้อมูล…"
   submit.setAttribute("aria-busy", "true")
   try {
     let idCardJpeg: string
@@ -124,8 +117,9 @@ form.addEventListener("submit", async (e) => {
     } catch {
       return fail("อ่านไฟล์รูปไม่ได้ กรุณาแนบเป็นรูปภาพ (JPG หรือ PNG)")
     }
-    const r = await book({
-      requestId,
+    // Fresh per submit (a bfcache Back must not reuse a booked id); step-2 retries reuse it via the draft.
+    const draft: Draft = {
+      requestId: crypto.randomUUID(),
       name: s("name"),
       phone: normalizePhone(s("phone")),
       email: s("email").toLowerCase(),
@@ -136,20 +130,14 @@ form.addEventListener("submit", async (e) => {
       konlaKanPlus: s("konlaKanPlus"),
       acceptTerms: true,
       acceptPdpa: true,
-      idCard: idCardJpeg,
-      website: s("website"),
-      "cf-turnstile-response": token
-    })
-    if (r.ok) {
-      // The token rides in the hash: it never reaches a server log, and the link is the customer's key.
-      location.assign(`/pay/#t=${r.token}`)
-      return
+      idCard: idCardJpeg
     }
-    fail(r.message)
-    resetTurnstile() // the token is single-use, spent or not
-  } catch (err) {
-    fail(err instanceof NotReadyError ? "ระบบจองยังไม่พร้อม" : "เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่")
-    resetTurnstile()
+    try {
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
+    } catch {
+      return fail("รูปบัตรใหญ่เกินไป กรุณาถ่าย/เลือกรูปใหม่")
+    }
+    location.assign("/pay/")
   } finally {
     label.textContent = idle
     submit.removeAttribute("aria-busy")
@@ -157,6 +145,5 @@ form.addEventListener("submit", async (e) => {
   }
 })
 
-window.addEventListener("pageshow", (e: PageTransitionEvent) => e.persisted && resetTurnstile())
 showQty()
 load()

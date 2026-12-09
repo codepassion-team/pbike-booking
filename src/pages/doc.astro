@@ -1,10 +1,12 @@
 ---
 import Base from "../layouts/Base.astro"
 import Icon from "../components/Icon.astro"
+import Brand from "../components/Brand.astro"
 import { DEPOSIT } from "../lib/booking"
 ---
 
 <Base title="เอกสารการจอง · DECO RZ5">
+  <Brand />
   <main class="sheet doc-page">
     <p id="loading" class="banner" role="status">กำลังโหลดเอกสาร…</p>
     <section id="missing" class="card done" hidden>
@@ -22,7 +24,10 @@ import { DEPOSIT } from "../lib/booking"
       <article class="paper">
         <header class="paper__head">
           <div>
-            <p class="paper__logo">DECO</p>
+            <p class="paper__logo">
+              <img src="/logo-pbike.png" alt="P-Bike EV" width="66" height="40" />
+              <img src="/logo-deco.png" alt="DECO" width="90" height="40" />
+            </p>
             <h1>ใบจองรถมอเตอร์ไซค์ไฟฟ้า DECO (ออนไลน์)</h1>
           </div>
           <dl class="paper__no">
@@ -148,9 +153,15 @@ import { DEPOSIT } from "../lib/booking"
     padding-bottom: 12px;
   }
   .paper__logo {
-    margin: 0;
-    font: 700 2.4rem/1 var(--display);
-    letter-spacing: -0.02em;
+    margin: 0 0 6px;
+    padding: 6px 0 10px;
+    display: flex;
+    gap: 24px;
+    align-items: center;
+  }
+  .paper__logo img {
+    height: 40px;
+    width: auto;
   }
   .paper h1 {
     margin: 4px 0 0;
@@ -239,7 +250,14 @@ import { DEPOSIT } from "../lib/booking"
       break-inside: avoid;
     }
     .paper__logo {
-      font-size: 22pt;
+      gap: 8mm;
+      padding: 2mm 0 3mm;
+    }
+    .paper__logo img {
+      height: 14mm;
+    }
+    :global(.brand) {
+      display: none;
     }
     .paper .paper__grid {
       grid-template-columns: max-content 1fr max-content 1fr;

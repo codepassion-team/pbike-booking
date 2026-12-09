@@ -245,6 +245,9 @@ An Obsidian well with a Hairline Strong border and 10px corners, all centred. Th
 ### Live gift bar (signature)
 An Ember Wash panel with a dark red hairline (`#5a1a1e`). It shows the gift icon, the offer line, and the remaining count right-aligned in Bai Jamjuree 1.25rem white. Under that is a 4px track (`#3b1216`) whose Racing Red fill scales from the left once on load (1.2s, `cubic-bezier(0.16, 1, 0.3, 1)`).
 
+### Brand header (campaign lockup)
+Follows the client's own RZ5 poster. The lockup is DECO, a 1px `rule-strong` hairline, then the P-Bike EV mark, sitting straight on the obsidian ground with no plate behind it. DECO uses the reversed file `public/logo-deco-rev.png` (white with the lime drop kept). P-Bike uses `public/logo-pbike-rev.png`, where only the black and grey ink is turned white and teal, green, orange and blue stay original. The header box carries the RZ5 cut from the poster (`public/rz5-hero.webp`), `object-fit: cover`, darkened, and masked to transparent on the left (under the text), the right, and the bottom. The status link is a translucent obsidian pill. On white paper (booking document and PDF) the original full-colour files `logo-pbike.png` and `logo-deco.png` are used, with clear space around them.
+
 ### Icons
 Lucide-style 24px line icons with a 1.75 stroke and round caps, drawn in `currentColor`, inline SVG only, 18–22px in use.
 

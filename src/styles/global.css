@@ -58,27 +58,75 @@ a {
 }
 
 /* ---------- brand bar ---------- */
+/* Campaign lockup on the dark ground, the RZ5 from the poster bleeding in from the right. */
 .brand {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   max-width: 560px;
   margin: 0 auto;
-  padding: max(20px, env(safe-area-inset-top)) var(--gutter) 20px;
+  padding: max(16px, env(safe-area-inset-top)) var(--gutter) 20px;
+}
+.brand__bike {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 74%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 35% 30%;
+  filter: brightness(0.78) contrast(1.05);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 55%, #000 88%, transparent), linear-gradient(to bottom, #000 60%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent, #000 55%, #000 88%, transparent), linear-gradient(to bottom, #000 60%, transparent);
+  mask-composite: intersect;
+}
+.brand--promo .brand__bike {
+  width: 70%;
+  object-position: 30% 20%;
 }
 .brand__top {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   gap: 12px;
-  flex-wrap: wrap;
   font-size: 0.8rem;
   color: var(--steel);
 }
-.brand__seller {
-  font: 700 0.95rem var(--display);
-  color: var(--platinum);
-  letter-spacing: 0.02em;
+.brand__lockup {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-decoration: none;
+}
+.brand__lockup img {
+  display: block;
+  width: auto;
+}
+.brand__lockup img:first-child {
+  height: 29px;
+}
+.brand__lockup img:last-child {
+  height: 52px;
+}
+.brand__rule {
+  width: 1px;
+  height: 30px;
+  background: var(--rule-strong);
+}
+.brand__status {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgb(8 10 12 / 0.6);
+  box-shadow: inset 0 0 0 1px var(--rule-strong);
+  text-decoration: none;
+  white-space: nowrap;
 }
 .wordmark {
-  margin: 14px 0 6px;
+  margin: 22px 0 6px;
+  text-shadow: 0 2px 18px rgb(0 0 0 / 0.6);
   font: italic 700 clamp(2.6rem, 13vw, 3.4rem) / 0.95 var(--display);
   letter-spacing: -0.01em;
   color: #d9dbde;
@@ -100,6 +148,8 @@ a {
   margin: 0 2px;
 }
 .price__note {
+  max-width: 36ch;
+  text-shadow: 0 1px 10px rgb(0 0 0 / 0.9);
   margin: 4px 0 0;
   font-size: 0.82rem;
   color: var(--steel);
@@ -672,10 +722,6 @@ small,
 /* ---------- two-step flow ---------- */
 .brand__status {
   color: var(--platinum);
-  text-decoration-color: var(--rule-strong);
-}
-.brand__seller {
-  text-decoration: none;
 }
 .btn__main svg:last-child:not(:first-child) {
   margin: 0 0 0 6px;
@@ -808,7 +854,6 @@ small,
   border: 1px solid var(--rule-strong);
   color: var(--platinum);
 }
-.chip[data-status="รอโอนเงิน"],
 .chip[data-status="สลิปไม่ผ่าน"] {
   border-color: #6b2226;
   color: var(--red-ink);

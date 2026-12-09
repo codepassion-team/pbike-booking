@@ -1,5 +1,5 @@
 export type Status = { ok: true; open: boolean; closedReason: null | "cutoff" | "closed"; giftLeft: number }
-export type BookingStatus = "รอโอนเงิน" | "รอตรวจสลิป" | "ยืนยันแล้ว" | "สลิปไม่ผ่าน" | "ยกเลิก"
+export type BookingStatus = "รอตรวจสลิป" | "ยืนยันแล้ว" | "สลิปไม่ผ่าน" | "ยกเลิก"
 export type Booking = {
   ok: true
   bookingCode: string
@@ -7,7 +7,6 @@ export type Booking = {
   status: BookingStatus
   amount: number
   color: string
-  canPay: boolean
   queueFrom?: number
   queueTo?: number
   giftUnits?: number
@@ -37,9 +36,14 @@ export type BookReq = {
   acceptTerms: boolean
   acceptPdpa: boolean
   idCard: string
+  slip: string
   website: string
   "cf-turnstile-response"?: string
 }
+
+// Step 1 output, kept in sessionStorage until step 2 sends it with the slip.
+export type Draft = Omit<BookReq, "slip" | "website" | "cf-turnstile-response">
+export const DRAFT_KEY = "booking-draft"
 
 export class NotReadyError extends Error {}
 
@@ -80,9 +84,4 @@ export async function getDoc(token: string): Promise<BookingDoc | Fail> {
 export async function findBooking(code: string, phone: string): Promise<Booking | Fail> {
   if (need()) return (await mock()).mockGet({ code, phone })
   return get(`?code=${encodeURIComponent(code)}&phone=${encodeURIComponent(phone)}`)
-}
-
-export async function sendSlip(token: string, slip: string, website: string): Promise<Booking | Fail> {
-  if (need()) return (await mock()).mockSlip(token)
-  return post({ action: "slip", token, slip, website })
 }
