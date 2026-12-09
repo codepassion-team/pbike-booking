@@ -13,11 +13,13 @@ const perks = [
 ]
 ---
 
-<header class="brand">
+<header class:list={["brand", { "brand--promo": promo }]}>
+  <img class="brand__bike" src="/rz5-hero.webp" alt="" width="608" height="550" fetchpriority="high" />
   <div class="brand__top">
-    <a class="brand__logos" href="/">
-      <img src="/logo-pbike.png" alt="P-Bike EV" width="46" height="28" />
-      <img src="/logo-deco.png" alt="DECO" width="63" height="28" />
+    <a class="brand__lockup" href="/">
+      <img src="/logo-deco-rev.png" alt="DECO" width="66" height="29" />
+      <span class="brand__rule" aria-hidden="true"></span>
+      <img src="/logo-pbike-rev.png" alt="P-Bike EV" width="76" height="46" />
     </a>
     <a class="brand__status" href="/status/">เช็คสถานะการจอง</a>
   </div>
@@ -26,7 +28,7 @@ const perks = [
     promo && (
       <>
         <p class="price">ราคาพิเศษ <b>46,900</b> บาท*</p>
-        <p class="price__note">ราคาเปิดตัว <s>63,900</s> บาท · ได้รับสิทธิ์คนละคัน Plus 17,000 บาท* · โปรโมชั่นเดียวกับ Motor Expo 2026</p>
+        <p class="price__note"><span class="nw">ราคาเปิดตัว <s>63,900</s> บาท</span> · <span class="nw">ได้รับสิทธิ์คนละคัน Plus 17,000 บาท*</span> · <span class="nw">โปรโมชั่นเดียวกับ Motor Expo 2026</span></p>
         <details class="perks">
           <summary>ดูโปรโมชั่นทั้งหมด</summary>
           <ul>{perks.map((p) => <li>{p}</li>)}</ul>
