@@ -204,7 +204,6 @@ form {
 
 /* live gift bar */
 .gift {
-  --used: 0;
   background: var(--red-wash);
   border: 1px solid #5a1a1e;
   border-radius: var(--r);
@@ -225,25 +224,26 @@ form {
   color: var(--red-ink);
   flex: none;
 }
-.gift__left {
-  margin-left: auto;
+.gift__text b {
+  display: block;
+  font: 700 1rem/1.35 var(--display);
 }
-.gift__left b {
-  font: 700 1.25rem var(--display);
-  color: #fff;
+.gift__text small {
+  display: block;
+  color: var(--steel);
+  font-size: 0.85rem;
 }
-.gift__track {
-  height: 4px;
-  border-radius: 2px;
-  background: #3b1216;
-  overflow: hidden;
+.gift__list {
+  margin: 0;
+  padding-left: 30px;
+  display: grid;
+  gap: 2px;
+  font-size: 0.9rem;
 }
-.gift__fill {
-  height: 100%;
-  background: var(--red);
-  transform-origin: left;
-  transform: scaleX(var(--used));
-  transition: transform 1.2s var(--ease-out);
+.gift__until {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--steel);
 }
 
 .banner {

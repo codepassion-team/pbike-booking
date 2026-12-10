@@ -12,6 +12,11 @@ export const modelLabel = (m: string) => (m === RZ5 ? "DECO RZ5" : m)
 export const MAX_UNITS = 1 // confirmed: one unit per booking
 export const DEPOSIT = 1000
 export const GIFT_LIMIT = 300
+// The 300-unit gift quota filled from booth bookings, so every RZ5 slip in by the deadline gets DECO's thank-you set instead.
+export const THANKS_GIFTS = ["เสื้อยืด RZ5 สีดำ 1 ตัว", "ที่จับมือถือ 1 ชิ้น", "หมวกกันน็อค 1 ใบ", "กระเป๋าผ้า DECO สีขาว 1 ใบ"]
+export const THANKS_UNTIL = Date.parse("2026-12-13T22:00:00+07:00")
+export const THANKS_UNTIL_LABEL = "13 ธันวาคม 2569 เวลา 22.00 น."
+export const getsThanksGift = (model: string, slipAt: string) => model === RZ5 && !!slipAt && Date.parse(slipAt) <= THANKS_UNTIL
 
 export const normalizePhone = (s: string) => s.replace(/[\s-]/g, "")
 export const isValidThaiPhone = (s: string) => /^0\d{9}$/.test(normalizePhone(s))

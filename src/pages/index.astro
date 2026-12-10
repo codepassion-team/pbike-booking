@@ -4,7 +4,7 @@ import Icon from "../components/Icon.astro"
 import Brand from "../components/Brand.astro"
 import Steps from "../components/Steps.astro"
 import Footer from "../components/Footer.astro"
-import { COLORS, COLOR_NAMES, GIFT_LIMIT, MAX_UNITS, RZ5 } from "../lib/booking"
+import { COLORS, COLOR_NAMES, GIFT_LIMIT, MAX_UNITS, RZ5, THANKS_GIFTS, THANKS_UNTIL_LABEL } from "../lib/booking"
 
 const units = Array.from({ length: MAX_UNITS }, (_, i) => i + 1)
 ---
@@ -16,12 +16,10 @@ const units = Array.from({ length: MAX_UNITS }, (_, i) => i + 1)
     <div id="gift" class="gift" hidden>
       <p class="gift__text">
         <Icon name="gift" />
-        <span>ของแถมมูลค่า 4,000 บาท</span>
-        <span class="gift__left">เหลืออีก <b data-gift-left></b> สิทธิ์</span>
+        <span><b>DECO ขอมอบของแถมพิเศษแทนคำขอบคุณ</b><small><span class="nw">สำหรับผู้จอง RZ5</span> <span class="nw">ที่ไม่ทันโปรโมชั่น {GIFT_LIMIT} คันแรก</span></small></span>
       </p>
-      <div class="gift__track" role="progressbar" aria-label="สิทธิ์ของแถมที่ใช้ไปแล้ว" aria-valuemin="0" aria-valuemax={GIFT_LIMIT}>
-        <div class="gift__fill"></div>
-      </div>
+      <ul class="gift__list">{THANKS_GIFTS.map((g) => <li>{g}</li>)}</ul>
+      <p class="gift__until">แนบสลิปภายใน <span class="nw">{THANKS_UNTIL_LABEL}</span></p>
     </div>
 
     <p id="status-banner" class="banner" role="status" hidden>
@@ -47,7 +45,7 @@ const units = Array.from({ length: MAX_UNITS }, (_, i) => i + 1)
         <li><Icon name="idcard" size={18} /><span><b>บัตรประชาชน</b> ถ่ายรูปให้เห็นชื่อและเลขบัตรชัดเจน</span></li>
         <li><Icon name="phone" size={18} /><span><b>แอปธนาคาร</b> ที่สแกนพร้อมเพย์ได้ สำหรับโอนค่าจอง 1,000 บาท ในขั้นที่ 2</span></li>
       </ul>
-      <p>สิทธิ์ของแถม 300 คันแรก นับตามเวลาที่แนบสลิปโอนเงิน</p>
+      <p>ของแถมพิเศษ RZ5 นับตามเวลาที่แนบสลิปโอนเงิน <span class="nw">ภายใน {THANKS_UNTIL_LABEL}</span></p>
     </section>
 
     <form id="booking-form" novalidate>
@@ -107,7 +105,7 @@ const units = Array.from({ length: MAX_UNITS }, (_, i) => i + 1)
             <span class="label">สีที่ต้องการ</span>
             <input name="otherColor" maxlength="40" autocomplete="off" placeholder="เช่น แดง, ขาว" disabled />
           </label>
-          <small><span class="nw">รุ่นอื่นไม่นับรวมในคิว {GIFT_LIMIT} คันแรกของ RZ5</span> · <span class="nw">ของแถมเป็นไปตามโปรโมชั่นของรุ่นนั้น</span></small>
+          <small>ของแถมเป็นไปตามโปรโมชั่นของรุ่นนั้น</small>
         </div>
         {units.map((n) => (
           <div class="field" data-model-panel={RZ5} data-unit={n} hidden={n > 1} role="radiogroup" aria-labelledby={`color-label-${n}`}>
