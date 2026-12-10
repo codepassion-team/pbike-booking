@@ -1,6 +1,6 @@
 import { DRAFT_KEY, NotReadyError, getStatus, type Draft } from "./api"
 import { $, showFile, toJpeg } from "./ui"
-import { GIFT_LIMIT, MAX_UNITS, RZ5, isValidEmail, isValidName, isValidNationalId, isValidThaiPhone, normalizeNationalId, normalizePhone } from "../lib/booking"
+import { THANKS_UNTIL, MAX_UNITS, RZ5, isValidEmail, isValidName, isValidNationalId, isValidThaiPhone, normalizeNationalId, normalizePhone } from "../lib/booking"
 
 const form = $<HTMLFormElement>("#booking-form")
 const submit = $<HTMLButtonElement>("#submit")
@@ -50,13 +50,7 @@ async function load() {
     const s = await getStatus()
     open = s.open
     if (!s.open) showBanner("ปิดรับจองแล้ว")
-    $("[data-gift-left]").textContent = s.giftLeft.toLocaleString("th-TH")
-    const gift = $("#gift")
-    gift.hidden = !s.open || s.giftLeft <= 0
-    const used = GIFT_LIMIT - s.giftLeft
-    gift.querySelector(".gift__track")!.setAttribute("aria-valuenow", String(used))
-    // Fill after paint so the bar runs once from empty to the live share.
-    requestAnimationFrame(() => requestAnimationFrame(() => gift.style.setProperty("--used", String(used / GIFT_LIMIT))))
+    $("#gift").hidden = !s.open || Date.now() > THANKS_UNTIL
   } catch (e) {
     open = false
     if (e instanceof NotReadyError) showBanner("ระบบจองยังไม่พร้อม")

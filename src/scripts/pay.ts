@@ -1,6 +1,6 @@
 import { DRAFT_KEY, NotReadyError, book, getBooking, type Booking, type Draft } from "./api"
 import { $, resetTurnstile, showFile, toJpeg } from "./ui"
-import { DEPOSIT, GIFT_LIMIT, RZ5, modelLabel } from "../lib/booking"
+import { DEPOSIT, RZ5, THANKS_GIFTS, THANKS_UNTIL, modelLabel } from "../lib/booking"
 
 const token = new URLSearchParams(location.hash.slice(1)).get("t") ?? ""
 const form = $<HTMLFormElement>("#pay-form")
@@ -42,13 +42,11 @@ function render(b: Booking) {
   // Slip in and not rejected or cancelled: the booking is live and its document exists.
   const live = b.status === "รอตรวจสลิป" || b.status === "ยืนยันแล้ว"
   const queue = $("[data-queue]")
-  queue.hidden = !b.queueFrom && !(live && b.model !== RZ5)
-  // No queue number for the buyer: staff found customers read it as a booking-rights number.
-  queue.textContent = !b.queueFrom
-    ? `ไม่นับรวมสิทธิ์ ${GIFT_LIMIT} คันแรกของ RZ5 · ของแถมตามโปรโมชั่นของรุ่น`
-    : b.giftUnits
-      ? `อยู่ใน ${GIFT_LIMIT} คันแรก ได้รับของแถม`
-      : `สิทธิ์ของแถม ${GIFT_LIMIT} คันแรกครบแล้ว`
+  // ponytail: the public view has no slipAt, so the line just disappears after the deadline; the document checks the real slip time.
+  const thanks = live && b.model === RZ5 && Date.now() <= THANKS_UNTIL
+  queue.hidden = !thanks && !(live && b.model !== RZ5)
+  queue.textContent = thanks ? "ได้รับของแถมพิเศษ: " : "ของแถมตามโปรโมชั่นของรุ่น"
+  if (thanks) THANKS_GIFTS.forEach((g, i) => queue.append(i ? " · " : "", Object.assign(document.createElement("span"), { className: "nw", textContent: g })))
   const note = $("[data-note]")
   note.textContent = NOTE[b.status] ?? ""
   note.hidden = !NOTE[b.status]
