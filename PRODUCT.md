@@ -14,7 +14,7 @@ P-Bike staff are the second audience: they verify slips and ID cards in the Goog
 
 ## Product Purpose
 
-Replace booking by chat (customer sends slip and details in Facebook/LINE chat, staff type it up) with one form: details, colour per unit, deposit by static QR with the amount typed by the customer, slip and ID card upload. Success = a booking row the staff can verify without asking the customer anything, and a booking code plus queue number the customer can keep.
+Replace booking by chat (customer sends slip and details in Facebook/LINE chat, staff type it up) with one form: details, colour per unit, deposit by static QR with the amount typed by the customer, slip and ID card upload. Success = a booking row the staff can verify without asking the customer anything, and a booking code the customer can keep (the queue number stays staff-only in the Sheet; customers read it as a booking-rights number).
 
 ## Operating Context
 

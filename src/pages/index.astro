@@ -30,6 +30,14 @@ const units = Array.from({ length: MAX_UNITS }, (_, i) => i + 1)
       <button type="button" id="status-retry" class="link" hidden>ลองใหม่</button>
     </p>
 
+    <aside class="notice" aria-labelledby="notice-title">
+      <Icon name="receipt" size={20} />
+      <div>
+        <p id="notice-title" class="notice__title"><span class="nw">สำหรับผู้ที่จองไว้แล้ว</span><span class="nw">ระหว่าง 2–9 ธ.ค. 2569</span> <span class="nw">ไม่ต้องลงทะเบียนซ้ำ</span></p>
+        <p>ระบบนี้รับการจองใหม่ <span class="nw">ตั้งแต่ 10 ธันวาคม 2569 เป็นต้นไป</span> <span class="nw">ทั้ง DECO RZ5 และรุ่นอื่น ๆ</span></p>
+      </div>
+    </aside>
+
     <h1 class="title">จอง DECO RZ5 ออนไลน์</h1>
     <Steps current={1} />
 

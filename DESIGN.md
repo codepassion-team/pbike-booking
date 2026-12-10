@@ -179,7 +179,7 @@ A near-monochrome cold graphite ramp with one racing-red accent and one quiet su
 - **Caption** (400, 0.75–0.82rem, 1.5, Steel): helper text, payment details, footers.
 
 ### Named Rules
-**The Figures-in-Display Rule.** Any number the buyer must act on or keep (price, amount, gifts remaining, code, queue) is set in Bai Jamjuree 700. Body numbers stay in Anuphan.
+**The Figures-in-Display Rule.** Any number the buyer must act on or keep (price, amount, gifts remaining, code) is set in Bai Jamjuree 700. Body numbers stay in Anuphan.
 
 **The Balanced-Thai Rule.** Multi-line Thai labels, captions and button text use `text-wrap: balance`, and fixed phrases (bank name, company name) are held together with `nowrap` spans so no line ends on a stray word.
 

@@ -257,6 +257,33 @@ form {
   border: 1px solid var(--rule-strong);
 }
 
+.notice {
+  margin: 0;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  border-radius: var(--r);
+  background: var(--gunmetal);
+  border: 1px solid var(--rule-strong);
+}
+.notice svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--platinum);
+}
+.notice p {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--steel);
+  text-wrap: balance;
+}
+.notice .notice__title {
+  margin-bottom: 4px;
+  font: 700 1rem/1.35 var(--display);
+  color: var(--platinum);
+}
+
 .title {
   margin: 8px 0 0;
   font: 700 1.6rem/1.2 var(--display);
@@ -925,9 +952,6 @@ small,
   border-radius: var(--r-s);
   background: var(--field);
   font-size: 0.92rem;
-}
-.queue b {
-  font: 700 1.3rem var(--display);
 }
 .note {
   margin: 0;
