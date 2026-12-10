@@ -4,7 +4,7 @@ import Icon from "../components/Icon.astro"
 import Brand from "../components/Brand.astro"
 import Steps from "../components/Steps.astro"
 import Footer from "../components/Footer.astro"
-import { COLORS, COLOR_NAMES, GIFT_LIMIT, MAX_UNITS } from "../lib/booking"
+import { COLORS, COLOR_NAMES, GIFT_LIMIT, MAX_UNITS, RZ5 } from "../lib/booking"
 
 const units = Array.from({ length: MAX_UNITS }, (_, i) => i + 1)
 ---
@@ -83,8 +83,26 @@ const units = Array.from({ length: MAX_UNITS }, (_, i) => i + 1)
         ) : (
           <input type="hidden" name="qty" value="1" />
         )}
+        <div class="field" role="radiogroup" aria-labelledby="model-label">
+          <span class="label" id="model-label">รุ่นรถ</span>
+          <div class="seg">
+            <label><input type="radio" name="model" value={RZ5} checked /><span>DECO RZ5</span></label>
+            <label><input type="radio" name="model" value="other" /><span>รุ่นอื่น (กรอกเอง)</span></label>
+          </div>
+        </div>
+        <div class="other" data-model-panel="other" hidden>
+          <label class="field">
+            <span class="label">ชื่อรุ่น</span>
+            <input name="otherModel" maxlength="60" autocomplete="off" placeholder="เช่น Hannah, Luciano, S45 Plus" disabled />
+          </label>
+          <label class="field">
+            <span class="label">สีที่ต้องการ</span>
+            <input name="otherColor" maxlength="40" autocomplete="off" placeholder="เช่น แดง, ขาว" disabled />
+          </label>
+          <small><span class="nw">รุ่นอื่นไม่นับรวมในคิว {GIFT_LIMIT} คันแรกของ RZ5</span> · <span class="nw">ของแถมเป็นไปตามโปรโมชั่นของรุ่นนั้น</span></small>
+        </div>
         {units.map((n) => (
-          <div class="field" data-unit={n} hidden={n > 1} role="radiogroup" aria-labelledby={`color-label-${n}`}>
+          <div class="field" data-model-panel={RZ5} data-unit={n} hidden={n > 1} role="radiogroup" aria-labelledby={`color-label-${n}`}>
             <span class="label" id={`color-label-${n}`}>สีรถ{MAX_UNITS > 1 && <span class="unit-no"> คันที่ {n}</span>}</span>
             <div class="swatches">
               {COLORS.map((c) => (

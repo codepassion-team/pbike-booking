@@ -41,6 +41,10 @@ describe("validateBooking_", () => {
   test("ok, normalized", () => {
     expect(g.validateBooking_(valid())).toMatchObject({ ok: true, name: "สมชาย ใจดี", phone: "0812345678", email: "somchai@example.com", nationalId: "1101700230708", qty: 1 })
   })
+  test("no model field books RZ5 (page cached before the field)", () => expect(g.validateBooking_(valid()).model).toBe("RZ5"))
+  test("other model takes a typed colour", () => {
+    expect(g.validateBooking_(valid({ model: " Hannah ", colors: [" แดง "] }))).toMatchObject({ ok: true, model: "Hannah", colors: ["แดง"] })
+  })
   const bad: [string, object][] = [
     ["email missing", { email: "" }],
     ["email malformed", { email: "somchai@example" }],
@@ -48,6 +52,8 @@ describe("validateBooking_", () => {
     ["qty over max", { qty: MAX_UNITS + 1, colors: Array(MAX_UNITS + 1).fill("ขาว") }],
     ["colors count != qty", { colors: [] }],
     ["unknown color", { colors: ["ชมพู"] }],
+    ["other model without colour", { model: "Hannah", colors: [""] }],
+    ["model too long", { model: "x".repeat(61), colors: ["แดง"] }],
     ["purchase", { purchase: "x" }],
     ["plus", { konlaKanPlus: "" }],
     ["terms", { acceptTerms: false }],
@@ -62,6 +68,15 @@ describe("validateBooking_", () => {
 })
 
 describe("queue (by slip time)", () => {
+  test("other models hold no RZ5 queue place", () => {
+    const rz5 = { status: g.S.review, qty: 1, slipAt: "2026-12-08T10:05:00Z", model: "RZ5" }
+    const hannah = { status: g.S.review, qty: 1, slipAt: "2026-12-08T10:00:00Z", model: "Hannah" }
+    const rows = [hannah, rz5]
+    expect(g.unitsTaken_(rows)).toBe(1)
+    expect(g.queueOf_(rows, hannah)).toBe(null)
+    expect(g.queueOf_(rows, rz5)).toMatchObject({ queueFrom: 1 })
+    expect(g.needsMail_({ ...hannah, email: "a@b.co", token: "t", emailedAt: "" })).toBe(true)
+  })
   const r = (status: string, slipAt: string, qty = 1) => ({ status, slipAt, qty })
   test("only slipped, non-rejected, non-cancelled rows hold a place", () => {
     const rows = [r(g.S.review, ""), r(g.S.review, "2026-12-08T10:00:00Z"), r(g.S.bad, "2026-12-08T09:00:00Z"), r(g.S.cancelled, "2026-12-08T08:00:00Z"), r(g.S.ok, "2026-12-08T11:00:00Z")]

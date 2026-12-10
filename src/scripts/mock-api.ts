@@ -1,6 +1,6 @@
 // MOCK_API: dev-only in-memory backend (persisted in sessionStorage so the pay page sees the booking).
 // api.ts imports this only under import.meta.env.DEV.
-import { DEPOSIT, GIFT_LIMIT, isValidName, isValidNationalId, isValidThaiPhone, normalizePhone } from "../lib/booking"
+import { DEPOSIT, GIFT_LIMIT, RZ5, isValidName, isValidNationalId, isValidThaiPhone, normalizePhone } from "../lib/booking"
 import type { BookReq, Booking, BookingDoc, Fail, Status } from "./api"
 
 type Row = { code: string; token: string; phone: string; color: string; status: Booking["status"]; queue?: number; req: BookReq; bookedAt: string; slipAt?: string }
@@ -18,6 +18,7 @@ const view = (r: Row): Booking => ({
   token: r.token,
   status: r.status,
   amount: DEPOSIT,
+  model: r.req.model,
   color: r.color,
   ...(r.queue && { queueFrom: r.queue, queueTo: r.queue, giftUnits: r.queue <= GIFT_LIMIT ? 1 : 0 })
 })
@@ -38,7 +39,7 @@ export async function mockBook(req: BookReq) {
     phone: normalizePhone(req.phone),
     color: req.colors.join(", "),
     status: "รอตรวจสลิป",
-    queue: taken() + 1,
+    queue: req.model === RZ5 ? taken() + 1 : undefined,
     req: { ...req, idCard: "", slip: "" },
     bookedAt: new Date().toISOString(),
     slipAt: new Date().toISOString()
@@ -57,7 +58,7 @@ export async function mockDoc(token: string): Promise<BookingDoc | Fail> {
   await delay()
   const r = load().find((r) => r.token === token)
   if (!r) return notFound
-  if (!r.queue) return { ok: false, error: "not-paid", message: "ดาวน์โหลดเอกสารได้หลังแนบสลิปการโอน" }
+  if (!r.slipAt) return { ok: false, error: "not-paid", message: "ดาวน์โหลดเอกสารได้หลังแนบสลิปการโอน" }
   const id = r.req.nationalId
   return {
     ...view(r),

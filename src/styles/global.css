@@ -349,6 +349,11 @@ input[aria-invalid="true"] {
   border-color: var(--red-ink);
 }
 
+.other {
+  display: grid;
+  gap: 14px;
+}
+
 /* segmented control */
 .seg {
   display: flex;

@@ -53,7 +53,7 @@ import { DEPOSIT } from "../lib/booking"
             <dt>ชำระโดย</dt><dd>โอนผ่านพร้อมเพย์</dd>
             <dt>จำนวนเงินจอง</dt><dd><span data-f="amount"></span> บาท</dd>
             <dt>วันที่แนบสลิป</dt><dd data-f="slipAt"></dd>
-            <dt>รุ่น</dt><dd>RZ5</dd>
+            <dt>รุ่น</dt><dd data-f="model"></dd>
             <dt>สี</dt><dd data-f="color"></dd>
             <dt>จำนวน</dt><dd><span data-f="qty"></span> คัน</dd>
           </dl>
@@ -80,6 +80,7 @@ import { DEPOSIT } from "../lib/booking"
   <script>
     import { getDoc } from "../scripts/api"
     import { $ } from "../scripts/ui"
+    import { RZ5, modelLabel } from "../lib/booking"
 
     const token = new URLSearchParams(location.hash.slice(1)).get("t") ?? ""
     const set = (k: string, v: string) => ($(`[data-f="${k}"]`).textContent = v)
@@ -104,11 +105,12 @@ import { DEPOSIT } from "../lib/booking"
         set("slipAt", date(b.slipAt))
         set("amount", b.amount.toLocaleString("th-TH"))
         set("qty", String(b.qty))
-        set("queue", b.queueFrom ? `คิวที่ ${b.queueFrom} · ${b.giftUnits ? "ได้รับของแถม 300 คันแรก" : "สิทธิ์ของแถมครบแล้ว"}` : "-")
+        set("model", modelLabel(b.model))
+        set("queue", b.queueFrom ? `คิวที่ ${b.queueFrom} · ${b.giftUnits ? "ได้รับของแถม 300 คันแรก" : "สิทธิ์ของแถมครบแล้ว"}` : b.model !== RZ5 ? "ไม่นับรวมคิว RZ5 · ของแถมตามโปรโมชั่นของรุ่น" : "-")
         set("status", STAMP[b.status] ?? b.status)
         $("[data-f='status']").dataset.status = b.status
         $<HTMLAnchorElement>("[data-back]").href = `/pay/#t=${token}`
-        document.title = `ใบจอง ${b.bookingCode} · DECO RZ5` // the PDF's default file name
+        document.title = `ใบจอง ${b.bookingCode} · ${modelLabel(b.model)}` // the PDF's default file name
         $("#loading").hidden = true
         $("#doc").hidden = false
       } catch {

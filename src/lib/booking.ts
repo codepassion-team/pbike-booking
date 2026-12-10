@@ -6,6 +6,9 @@ export const COLOR_NAMES: Record<(typeof COLORS)[number], { en: string; hex: str
   เทา: { en: "Misty Gray", hex: "#7C8288" },
   ดำ: { en: "Obsidian Black", hex: "#141618" }
 }
+// Bookings for any other DECO model carry the model and colour as typed, and stay out of the RZ5 gift queue.
+export const RZ5 = "RZ5"
+export const modelLabel = (m: string) => (m === RZ5 ? "DECO RZ5" : m)
 export const MAX_UNITS = 1 // confirmed: one unit per booking
 export const DEPOSIT = 1000
 export const GIFT_LIMIT = 300

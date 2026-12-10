@@ -1,6 +1,6 @@
 import { DRAFT_KEY, NotReadyError, book, getBooking, type Booking, type Draft } from "./api"
 import { $, resetTurnstile, showFile, toJpeg } from "./ui"
-import { DEPOSIT } from "../lib/booking"
+import { DEPOSIT, GIFT_LIMIT, RZ5, modelLabel } from "../lib/booking"
 
 const token = new URLSearchParams(location.hash.slice(1)).get("t") ?? ""
 const form = $<HTMLFormElement>("#pay-form")
@@ -28,6 +28,7 @@ function render(b: Booking) {
   $("#booking").hidden = false
   $("[data-title]").textContent = TITLE[b.status]
   set("code", b.bookingCode)
+  set("model", modelLabel(b.model))
   set("color", b.color)
   const chip = $("[data-f='status']")
   chip.textContent = b.status
@@ -38,9 +39,12 @@ function render(b: Booking) {
     li.dataset.state = b.status === "ยกเลิก" ? "todo" : i < done ? "done" : i === done ? "current" : "todo"
   })
 
+  // Slip in and not rejected or cancelled: the booking is live and its document exists.
+  const live = b.status === "รอตรวจสลิป" || b.status === "ยืนยันแล้ว"
   const queue = $("[data-queue]")
-  queue.hidden = !b.queueFrom
-  if (b.queueFrom) {
+  queue.hidden = !b.queueFrom && !(live && b.model !== RZ5)
+  if (!b.queueFrom) queue.textContent = `ไม่นับรวมคิว ${GIFT_LIMIT} คันแรกของ RZ5 · ของแถมตามโปรโมชั่นของรุ่น`
+  else {
     queue.innerHTML = ""
     queue.append("คิวที่ ", Object.assign(document.createElement("b"), { textContent: String(b.queueFrom) }))
     if (b.giftUnits != null) queue.append(b.giftUnits > 0 ? " · อยู่ใน 300 คันแรก ได้รับของแถม" : " · สิทธิ์ของแถม 300 คันแรกครบแล้ว")
@@ -51,9 +55,8 @@ function render(b: Booking) {
   note.dataset.tone = b.status === "สลิปไม่ผ่าน" ? "bad" : ""
 
   form.hidden = true
-  // The document exists once the slip is in, which is exactly when the booking holds a queue place.
   const doc = $<HTMLAnchorElement>("#doc-link")
-  doc.hidden = !b.queueFrom
+  doc.hidden = !live
   doc.href = `/doc/#t=${token}`
   $("[data-amount]").textContent = b.amount.toLocaleString("th-TH")
 }

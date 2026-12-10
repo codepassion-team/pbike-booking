@@ -10,6 +10,7 @@ var COLORS = ["ขาว", "เทา", "ดำ"];
 var MAX_UNITS = 1;
 var DEPOSIT = 1000;
 var GIFT_LIMIT = 300;
+var RZ5 = "RZ5"; // any other model is typed in by the buyer and stays out of the RZ5 gift queue
 var S = { review: "รอตรวจสลิป", ok: "ยืนยันแล้ว", bad: "สลิปไม่ผ่าน", cancelled: "ยกเลิก" };
 var STATUSES = [S.review, S.ok, S.bad, S.cancelled];
 var ALLOWED_HOSTS = ["booking-pbike.c9n.co", "localhost"]; // plus *.workers.dev
@@ -22,8 +23,10 @@ var HEADERS = [
 ];
 var COL = {
   bookedAt: 1, code: 2, status: 3, name: 4, phone: 5, email: 6, nationalId: 7, qty: 8, color: 9, purchase: 10, plus: 11,
-  amount: 12, slipAt: 14, slip: 15, emailedAt: 17, requestId: 18, token: 19
+  amount: 12, slipAt: 14, slip: 15, emailedAt: 17, requestId: 18, token: 19,
+  model: 22 // V, after the T/U queue formulas; added later, so blank = RZ5
 };
+var READ_WIDTH = COL.model;
 
 // ---------- pure logic (unit-tested in Code.test.ts) ----------
 
@@ -54,6 +57,7 @@ function validateBooking_(b) {
   var email = str_(b.email).toLowerCase();
   var nationalId = str_(b.nationalId).replace(/\D/g, "");
   var qty = Number(b.qty);
+  var model = str_(b.model) || RZ5; // a page cached from before the model field books RZ5
   var colors = Array.isArray(b.colors) ? b.colors.map(str_) : [];
   var purchase = str_(b.purchase);
   var plus = str_(b.konlaKanPlus);
@@ -62,7 +66,11 @@ function validateBooking_(b) {
   if (!emailOk_(email)) return fail_("invalid-input", "อีเมลไม่ถูกต้อง");
   if (!nationalIdOk_(nationalId)) return fail_("invalid-input", "เลขบัตรประชาชนไม่ถูกต้อง");
   if (!(qty >= 1 && qty <= MAX_UNITS && Math.floor(qty) === qty)) return fail_("invalid-input", "จำนวนคันไม่ถูกต้อง");
-  if (colors.length !== qty || colors.some(function (c) { return COLORS.indexOf(c) === -1; })) return fail_("invalid-input", "กรุณาเลือกสีรถ");
+  if (model.length > 60) return fail_("invalid-input", "ชื่อรุ่นยาวเกินไป");
+  var colorOk = model === RZ5
+    ? function (c) { return COLORS.indexOf(c) !== -1; }
+    : function (c) { return c.length >= 1 && c.length <= 40; };
+  if (colors.length !== qty || !colors.every(colorOk)) return fail_("invalid-input", model === RZ5 ? "กรุณาเลือกสีรถ" : "กรุณากรอกสีที่ต้องการ");
   if (["ซื้อสด", "ผ่อน"].indexOf(purchase) === -1) return fail_("invalid-input", "กรุณาเลือกซื้อสดหรือผ่อน");
   if (["ใช้", "ไม่ใช้"].indexOf(plus) === -1) return fail_("invalid-input", "กรุณาเลือกว่าจะใช้สิทธิ์คนละคัน Plus หรือไม่");
   if (b.acceptTerms !== true || b.acceptPdpa !== true) return fail_("invalid-input", "กรุณายอมรับเงื่อนไขและการเก็บข้อมูล");
@@ -73,7 +81,7 @@ function validateBooking_(b) {
   var requestId = str_(b.requestId);
   if (!/^[\w-]{8,64}$/.test(requestId)) return fail_("invalid-input", "คำขอไม่ถูกต้อง กรุณาโหลดหน้าใหม่");
   return {
-    ok: true, name: name, phone: phone, email: email, nationalId: nationalId, qty: qty, colors: colors,
+    ok: true, name: name, phone: phone, email: email, nationalId: nationalId, qty: qty, model: model, colors: colors,
     purchase: purchase, konlaKanPlus: plus, idCard: idCard, slip: slip, requestId: requestId
   };
 }
@@ -123,26 +131,31 @@ function holdsQueue_(r) {
   return !!r.slipAt && r.status !== S.bad && r.status !== S.cancelled;
 }
 
-// rows: [{ status, qty, slipAt }]. Units already queued (ahead of a slip arriving now).
+// Only RZ5 bookings line up for the 300-unit gift.
+function inGiftQueue_(r) {
+  return holdsQueue_(r) && (r.model || RZ5) === RZ5;
+}
+
+// rows: [{ status, qty, slipAt, model }]. Units already queued (ahead of a slip arriving now).
 function unitsTaken_(rows) {
   return rows.reduce(function (sum, r) {
-    return holdsQueue_(r) ? sum + (Number(r.qty) || 0) : sum;
+    return inGiftQueue_(r) ? sum + (Number(r.qty) || 0) : sum;
   }, 0);
 }
 
 // Queue position of a row among queued rows, ordered by slip time.
 function queueOf_(rows, row) {
-  if (!holdsQueue_(row)) return null;
+  if (!inGiftQueue_(row)) return null;
   var t = new Date(row.slipAt).getTime();
   var ahead = rows.reduce(function (sum, r) {
-    return r !== row && holdsQueue_(r) && new Date(r.slipAt).getTime() < t ? sum + (Number(r.qty) || 0) : sum;
+    return r !== row && inGiftQueue_(r) && new Date(r.slipAt).getTime() < t ? sum + (Number(r.qty) || 0) : sum;
   }, 0);
   return { queueFrom: ahead + 1, queueTo: ahead + Number(row.qty), giftUnits: Math.max(0, Math.min(Number(row.qty), GIFT_LIMIT - ahead)) };
 }
 
 // What the customer may see about their own booking. No name, ID or phone.
 function publicView_(rows, row) {
-  var v = { ok: true, bookingCode: row.code, status: row.status, amount: Number(row.amount), color: row.color, token: row.token };
+  var v = { ok: true, bookingCode: row.code, status: row.status, amount: Number(row.amount), model: row.model || RZ5, color: row.color, token: row.token };
   var q = queueOf_(rows, row);
   if (q) { v.queueFrom = q.queueFrom; v.queueTo = q.queueTo; v.giftUnits = q.giftUnits; }
   return v;
@@ -207,7 +220,10 @@ function ctx_() {
 
 function getSheet_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  return ss.getSheetByName(SHEET_NAME) || setup_(ss.insertSheet(SHEET_NAME));
+  var sheet = ss.getSheetByName(SHEET_NAME);
+  if (!sheet) return setup_(ss.insertSheet(SHEET_NAME));
+  if (sheet.getRange(1, COL.model).getValue() !== "รุ่น") setupModel_(sheet); // sheets made before the model column
+  return sheet;
 }
 
 function setup_(sheet) {
@@ -219,14 +235,21 @@ function setup_(sheet) {
   sheet.getRange("B2:G").setNumberFormat("@"); // keep the phone's and id's leading 0
   sheet.getRange("C2:C").setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUSES, true).build());
   sheet.hideColumns(COL.requestId, 2);
-  // Live queue by slip time; rows without a slip, rejected slips and cancellations hold no place.
+  setupModel_(sheet);
+  return sheet;
+}
+
+// Column V holds the model; the queue in T/U counts RZ5 rows only (blank V = an RZ5 row from before V existed).
+function setupModel_(sheet) {
+  sheet.getRange(1, COL.model).setValue("รุ่น").setFontWeight("bold");
+  // Live queue by slip time; rows without a slip, rejected slips, cancellations and other models hold no place.
   // ponytail: counts rows, not units — correct while MAX_UNITS is 1; switch to SUMIFS on column H if that changes.
+  var held = 'N2:N,"<"&t,C2:C,"<>' + S.bad + '",C2:C,"<>' + S.cancelled + '"';
   sheet.getRange("T1").setFormula(
-    '={"คิว";MAP(N2:N,C2:C,LAMBDA(t,s,IF(OR(t="",s="' + S.bad + '",s="' + S.cancelled + '"),"",' +
-    '1+COUNTIFS(N2:N,"<"&t,C2:C,"<>' + S.bad + '",C2:C,"<>' + S.cancelled + '"))))}'
+    '={"คิว";MAP(N2:N,C2:C,V2:V,LAMBDA(t,s,m,IF(OR(t="",s="' + S.bad + '",s="' + S.cancelled + '",AND(m<>"",m<>"' + RZ5 + '")),"",' +
+    '1+COUNTIFS(' + held + ')-COUNTIFS(' + held + ',V2:V,"<>' + RZ5 + '",V2:V,"<>"))))}'
   );
   sheet.getRange("U1").setFormula('={"ของแถม";MAP(T2:T,LAMBDA(q,IF(q="","",IF(q<=' + GIFT_LIMIT + ',"ได้","ไม่ได้"))))}');
-  return sheet;
 }
 
 // The queue formulas in T/U fill every row of the sheet, so getLastRow() is always the bottom of the grid.
@@ -242,13 +265,14 @@ function lastRow_(sheet) {
 function readRows_(sheet) {
   var last = lastRow_(sheet);
   if (last < 2) return [];
-  return sheet.getRange(2, 1, last - 1, HEADERS.length).getValues().map(function (r, i) {
+  return sheet.getRange(2, 1, last - 1, READ_WIDTH).getValues().map(function (r, i) {
     var c = function (k) { return r[COL[k] - 1]; };
     return {
       row: i + 2, code: String(c("code")), status: String(c("status")), name: String(c("name")), phone: normalizePhone_(c("phone")),
       email: str_(c("email")), nationalId: str_(c("nationalId")), qty: c("qty"), color: String(c("color")),
       purchase: String(c("purchase")), plus: String(c("plus")), amount: c("amount"), bookedAt: c("bookedAt"),
-      slipAt: c("slipAt") || "", emailedAt: c("emailedAt") || "", requestId: String(c("requestId")), token: String(c("token"))
+      slipAt: c("slipAt") || "", emailedAt: c("emailedAt") || "", requestId: String(c("requestId")), token: String(c("token")),
+      model: str_(c("model")) || RZ5
     };
   });
 }
@@ -348,9 +372,11 @@ function book_(body) {
     dup = findRow_(readRows_(sheet), "requestId", input.requestId); // a retry that raced the first attempt
     if (dup) return { ok: true, bookingCode: dup.code, token: dup.token };
     var now = new Date();
-    sheet.getRange(lastRow_(sheet) + 1, 1, 1, HEADERS.length).setValues([[
+    var at = lastRow_(sheet) + 1;
+    sheet.getRange(at, COL.model).setValue(safeCell_(input.model));
+    sheet.getRange(at, 1, 1, HEADERS.length).setValues([[
       now, code, S.review, safeCell_(input.name), input.phone, safeCell_(input.email), input.nationalId, input.qty,
-      input.colors.join(", "), input.purchase, input.konlaKanPlus, input.qty * DEPOSIT, idUrl, now, slipUrl, "", "", input.requestId, token
+      input.colors.map(safeCell_).join(", "), input.purchase, input.konlaKanPlus, input.qty * DEPOSIT, idUrl, now, slipUrl, "", "", input.requestId, token
     ]]);
     SpreadsheetApp.flush();
     return { ok: true, bookingCode: code, token: token };
