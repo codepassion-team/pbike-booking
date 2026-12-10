@@ -6,6 +6,7 @@ export type Booking = {
   token: string
   status: BookingStatus
   amount: number
+  model: string
   color: string
   queueFrom?: number
   queueTo?: number
@@ -30,6 +31,7 @@ export type BookReq = {
   email: string
   nationalId: string
   qty: number
+  model: string
   colors: string[]
   purchase: string
   konlaKanPlus: string

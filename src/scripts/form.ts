@@ -1,6 +1,6 @@
 import { DRAFT_KEY, NotReadyError, getStatus, type Draft } from "./api"
 import { $, showFile, toJpeg } from "./ui"
-import { GIFT_LIMIT, MAX_UNITS, isValidEmail, isValidName, isValidNationalId, isValidThaiPhone, normalizeNationalId, normalizePhone } from "../lib/booking"
+import { GIFT_LIMIT, MAX_UNITS, RZ5, isValidEmail, isValidName, isValidNationalId, isValidThaiPhone, normalizeNationalId, normalizePhone } from "../lib/booking"
 
 const form = $<HTMLFormElement>("#booking-form")
 const submit = $<HTMLButtonElement>("#submit")
@@ -22,13 +22,26 @@ const fail = (msg: string) => {
 
 const qty = () => Number(new FormData(form).get("qty") ?? 1)
 
-function showQty() {
+const isRz5 = () => new FormData(form).get("model") === RZ5
+
+// Hidden inputs are disabled too, so FormData and the submit guard only see what is on screen.
+function toggle(el: HTMLElement, on: boolean) {
+  el.hidden = !on
+  for (const i of el.querySelectorAll("input")) i.disabled = !on
+}
+function showPanels() {
   const n = qty()
-  for (const el of document.querySelectorAll<HTMLElement>("[data-unit]")) {
-    const on = Number(el.dataset.unit) <= n
-    el.hidden = !on
-    for (const i of el.querySelectorAll("input")) i.disabled = !on
-  }
+  const rz5 = isRz5()
+  for (const el of document.querySelectorAll<HTMLElement>("[data-unit]")) toggle(el, rz5 && Number(el.dataset.unit) <= n)
+  toggle($("[data-model-panel='other']"), !rz5)
+}
+
+// RZ5 picks a colour chip per unit; any other model is typed in, one colour for every unit.
+function vehicle(d: FormData) {
+  const s = (k: string) => String(d.get(k) ?? "").trim()
+  const n = qty()
+  if (isRz5()) return { model: RZ5, colors: Array.from({ length: n }, (_, i) => s(`color-${i + 1}`)) }
+  return { model: s("otherModel"), colors: Array.from({ length: n }, () => s("otherColor")) }
 }
 
 async function load() {
@@ -55,7 +68,7 @@ async function load() {
 
 form.addEventListener("change", (e) => {
   const t = e.target as HTMLInputElement
-  if (t.name === "qty") showQty()
+  if (t.name === "qty" || t.name === "model") showPanels()
   if (t.type === "file") showFile(t)
   syncSubmit()
 })
@@ -73,14 +86,17 @@ idInput.addEventListener("input", () => {
 function problem(d: FormData): string {
   const s = (k: string) => String(d.get(k) ?? "").trim()
   const n = qty()
-  const colors = Array.from({ length: n }, (_, i) => s(`color-${i + 1}`))
+  const { model, colors } = vehicle(d)
   const idCard = d.get("idCard") as File | null
   if (!isValidName(s("name"))) return "กรุณากรอกชื่อ-นามสกุล"
   if (!isValidThaiPhone(s("phone"))) return "เบอร์โทรศัพท์ต้องเป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 0"
   if (!isValidEmail(s("email"))) return "กรุณากรอกอีเมลให้ถูกต้อง"
   if (!isValidNationalId(s("nationalId"))) return "เลขบัตรประชาชนไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง"
   if (!idCard?.size) return "กรุณาแนบรูปบัตรประชาชน"
-  if (!(n >= 1 && n <= MAX_UNITS) || colors.some((c) => !c)) return n > 1 ? "กรุณาเลือกสีให้ครบทุกคัน" : "กรุณาเลือกสีรถ"
+  if (!(n >= 1 && n <= MAX_UNITS)) return "จำนวนคันไม่ถูกต้อง"
+  if (!model) return "กรุณากรอกชื่อรุ่นรถ"
+  if (model !== RZ5 && !colors[0]) return "กรุณากรอกสีที่ต้องการ"
+  if (colors.some((c) => !c)) return n > 1 ? "กรุณาเลือกสีให้ครบทุกคัน" : "กรุณาเลือกสีรถ"
   if (!s("purchase")) return "กรุณาเลือกซื้อสดหรือผ่อน"
   if (!s("konlaKanPlus")) return "กรุณาเลือกว่าจะใช้สิทธิ์คนละคัน Plus หรือไม่"
   if (!d.get("acceptTerms") || !d.get("acceptPdpa")) return "กรุณายอมรับเงื่อนไขและการเก็บข้อมูล"
@@ -102,7 +118,7 @@ form.addEventListener("submit", async (e) => {
   const missing = problem(d)
   if (missing) return fail(missing)
   const n = qty()
-  const colors = Array.from({ length: n }, (_, i) => s(`color-${i + 1}`))
+  const { model, colors } = vehicle(d)
   const idCard = d.get("idCard") as File
 
   submit.disabled = true
@@ -125,6 +141,7 @@ form.addEventListener("submit", async (e) => {
       email: s("email").toLowerCase(),
       nationalId: normalizeNationalId(s("nationalId")),
       qty: n,
+      model,
       colors,
       purchase: s("purchase"),
       konlaKanPlus: s("konlaKanPlus"),
@@ -145,5 +162,5 @@ form.addEventListener("submit", async (e) => {
   }
 })
 
-showQty()
+showPanels()
 load()
