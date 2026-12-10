@@ -64,7 +64,7 @@ import { DEPOSIT } from "../lib/booking"
           <dl class="paper__grid">
             <dt>การชำระเงิน</dt><dd data-f="purchase"></dd>
             <dt>สิทธิ์คนละคัน Plus</dt><dd data-f="konlaKanPlus"></dd>
-            <dt>คิวของแถม</dt><dd data-f="queue"></dd>
+            <dt>ของแถม</dt><dd data-f="gift"></dd>
           </dl>
         </section>
 
@@ -106,7 +106,7 @@ import { DEPOSIT } from "../lib/booking"
         set("amount", b.amount.toLocaleString("th-TH"))
         set("qty", String(b.qty))
         set("model", modelLabel(b.model))
-        set("queue", b.queueFrom ? `คิวที่ ${b.queueFrom} · ${b.giftUnits ? "ได้รับของแถม 300 คันแรก" : "สิทธิ์ของแถมครบแล้ว"}` : b.model !== RZ5 ? "ไม่นับรวมคิว RZ5 · ของแถมตามโปรโมชั่นของรุ่น" : "-")
+        set("gift", b.queueFrom ? (b.giftUnits ? "ได้รับของแถม 300 คันแรก" : "สิทธิ์ของแถม 300 คันแรกครบแล้ว") : b.model !== RZ5 ? "ตามโปรโมชั่นของรุ่น" : "-")
         set("status", STAMP[b.status] ?? b.status)
         $("[data-f='status']").dataset.status = b.status
         $<HTMLAnchorElement>("[data-back]").href = `/pay/#t=${token}`

@@ -43,12 +43,12 @@ function render(b: Booking) {
   const live = b.status === "รอตรวจสลิป" || b.status === "ยืนยันแล้ว"
   const queue = $("[data-queue]")
   queue.hidden = !b.queueFrom && !(live && b.model !== RZ5)
-  if (!b.queueFrom) queue.textContent = `ไม่นับรวมคิว ${GIFT_LIMIT} คันแรกของ RZ5 · ของแถมตามโปรโมชั่นของรุ่น`
-  else {
-    queue.innerHTML = ""
-    queue.append("คิวที่ ", Object.assign(document.createElement("b"), { textContent: String(b.queueFrom) }))
-    if (b.giftUnits != null) queue.append(b.giftUnits > 0 ? " · อยู่ใน 300 คันแรก ได้รับของแถม" : " · สิทธิ์ของแถม 300 คันแรกครบแล้ว")
-  }
+  // No queue number for the buyer: staff found customers read it as a booking-rights number.
+  queue.textContent = !b.queueFrom
+    ? `ไม่นับรวมสิทธิ์ ${GIFT_LIMIT} คันแรกของ RZ5 · ของแถมตามโปรโมชั่นของรุ่น`
+    : b.giftUnits
+      ? `อยู่ใน ${GIFT_LIMIT} คันแรก ได้รับของแถม`
+      : `สิทธิ์ของแถม ${GIFT_LIMIT} คันแรกครบแล้ว`
   const note = $("[data-note]")
   note.textContent = NOTE[b.status] ?? ""
   note.hidden = !NOTE[b.status]
