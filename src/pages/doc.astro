@@ -18,6 +18,7 @@ import { DEPOSIT } from "../lib/booking"
     <div id="doc" hidden>
       <div class="doc-actions">
         <button type="button" class="btn" id="print"><span class="btn__main"><Icon name="receipt" size={20} />บันทึกเป็น PDF / พิมพ์</span><span class="btn__sub">เลือก "บันทึกเป็น PDF" ในหน้าต่างพิมพ์</span></button>
+        <p class="muted center" id="line-hint" hidden>LINE บันทึกไฟล์ไม่ได้ กดปุ่ม ⋮ หรือ ⋯ มุมขวาบน แล้วเลือก "เปิดในเบราว์เซอร์" จากนั้นกดบันทึกอีกครั้ง</p>
         <a class="link" data-back href="/pay/">กลับไปหน้าสถานะการจอง</a>
       </div>
 
@@ -79,7 +80,7 @@ import { DEPOSIT } from "../lib/booking"
   </main>
   <script>
     import { getDoc } from "../scripts/api"
-    import { $ } from "../scripts/ui"
+    import { $, docUrl, inLine } from "../scripts/ui"
     import { RZ5, THANKS_GIFTS, getsThanksGift, modelLabel } from "../lib/booking"
 
     const token = new URLSearchParams(location.hash.slice(1)).get("t") ?? ""
@@ -118,7 +119,15 @@ import { DEPOSIT } from "../lib/booking"
       }
     }
 
-    $("#print").addEventListener("click", () => print())
+    const escaped = new URLSearchParams(location.search).has("openExternalBrowser")
+    if (inLine) {
+      $("#print .btn__main").lastChild!.textContent = "เปิดใน Chrome / Safari เพื่อบันทึก"
+      $("#print .btn__sub").textContent = "LINE บันทึกไฟล์ไม่ได้ ระบบจะเปิดหน้านี้ในเบราว์เซอร์ของเครื่อง"
+      // Already sent once and still inside LINE: the redirect did not escape, so show the manual way out.
+      $("#line-hint").hidden = !escaped
+      $("#print").hidden = escaped
+    }
+    $("#print").addEventListener("click", () => (inLine ? location.assign(docUrl(token)) : print()))
     load()
   </script>
 </Base>
