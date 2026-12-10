@@ -56,7 +56,8 @@ export async function mockGet(q: { token?: string; code?: string; phone?: string
 
 export async function mockDoc(token: string): Promise<BookingDoc | Fail> {
   await delay()
-  const r = load().find((r) => r.token === token)
+  // Another browser (LINE → Chrome/Safari) has an empty sessionStorage, so fall back to a sample booking to keep the page testable.
+  const r = load().find((r) => r.token === token) ?? (token ? sampleRow(token) : undefined)
   if (!r) return notFound
   if (!r.slipAt) return { ok: false, error: "not-paid", message: "ดาวน์โหลดเอกสารได้หลังแนบสลิปการโอน" }
   const id = r.req.nationalId
@@ -73,3 +74,15 @@ export async function mockDoc(token: string): Promise<BookingDoc | Fail> {
     slipAt: r.slipAt ?? ""
   }
 }
+
+const sampleRow = (token: string): Row => ({
+  code: "RZ5-MOCK01",
+  token,
+  phone: "0812345678",
+  color: "ขาว",
+  status: "รอตรวจสลิป",
+  queue: 1,
+  req: { name: "ตัวอย่าง จาก mock", phone: "0812345678", email: "mock@example.com", nationalId: "1234567891232", qty: 1, model: RZ5, colors: ["ขาว"], purchase: "ซื้อสด", konlaKanPlus: "ไม่ใช้", idCard: "", slip: "" } as BookReq,
+  bookedAt: new Date().toISOString(),
+  slipAt: new Date().toISOString()
+})

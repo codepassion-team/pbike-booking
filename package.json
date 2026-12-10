@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "astro dev",
+    "dev:tunnel": "astro dev --mode test --allowed-hosts .trycloudflare.com",
     "build": "astro build",
     "preview": "wrangler dev",
     "check": "astro check",

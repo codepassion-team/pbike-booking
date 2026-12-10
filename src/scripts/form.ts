@@ -96,12 +96,13 @@ function problem(d: FormData): string {
   if (!d.get("acceptTerms") || !d.get("acceptPdpa")) return "กรุณายอมรับเงื่อนไขและการเก็บข้อมูล"
   return ""
 }
-const ready = () => !problem(new FormData(form))
 const hint = $("#submit-hint")
 function syncSubmit() {
-  const ok = ready()
-  submit.disabled = !open || !ok
-  hint.hidden = !open || ok
+  const missing = problem(new FormData(form))
+  submit.disabled = !open || !!missing
+  hint.hidden = !open || !missing
+  // A disabled button never fires submit, so the hint is the only place the reason can show.
+  hint.textContent = missing
 }
 
 form.addEventListener("submit", async (e) => {

@@ -2,6 +2,10 @@
 
 export const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector<T>(sel)!
 
+// LINE's in-app browser ignores print() and downloads; LINE opens any URL carrying ?openExternalBrowser=1 in the phone's own browser.
+export const inLine = /\bLine\//i.test(navigator.userAgent)
+export const docUrl = (token: string) => `/doc/${inLine ? "?openExternalBrowser=1" : ""}#t=${token}`
+
 export const resetTurnstile = () => window.turnstile?.reset("#ts-form")
 
 // Show which photo was picked, so a wrong file is caught before sending.

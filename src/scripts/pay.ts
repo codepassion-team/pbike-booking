@@ -1,5 +1,5 @@
 import { DRAFT_KEY, NotReadyError, book, getBooking, type Booking, type Draft } from "./api"
-import { $, resetTurnstile, showFile, toJpeg } from "./ui"
+import { $, docUrl, resetTurnstile, showFile, toJpeg } from "./ui"
 import { DEPOSIT, RZ5, THANKS_GIFTS, THANKS_UNTIL, modelLabel } from "../lib/booking"
 
 const token = new URLSearchParams(location.hash.slice(1)).get("t") ?? ""
@@ -55,7 +55,7 @@ function render(b: Booking) {
   form.hidden = true
   const doc = $<HTMLAnchorElement>("#doc-link")
   doc.hidden = !live
-  doc.href = `/doc/#t=${token}`
+  doc.href = docUrl(token)
   $("[data-amount]").textContent = b.amount.toLocaleString("th-TH")
 }
 
