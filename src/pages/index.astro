@@ -4,7 +4,7 @@ import Icon from "../components/Icon.astro"
 import Brand from "../components/Brand.astro"
 import Steps from "../components/Steps.astro"
 import Footer from "../components/Footer.astro"
-import { COLORS, COLOR_NAMES, MAX_UNITS, OTHER_MODELS, RZ5 } from "../lib/booking"
+import { COLORS, COLOR_NAMES, MAX_UNITS, RZ5 } from "../lib/booking"
 
 const units = Array.from({ length: MAX_UNITS }, (_, i) => i + 1)
 ---
@@ -89,13 +89,17 @@ const units = Array.from({ length: MAX_UNITS }, (_, i) => i + 1)
         <div class="other" data-model-panel="other" hidden>
           <label class="field">
             <span class="label">ชื่อรุ่น</span>
-            <input name="otherModel" list="model-list" maxlength="60" autocomplete="off" placeholder="เลือกจากรายการ หรือพิมพ์ชื่อรุ่น" disabled />
-            <datalist id="model-list">{Object.keys(OTHER_MODELS).map((m) => <option value={m} />)}</datalist>
+            <div class="combo">
+              <input name="otherModel" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="model-list" maxlength="60" autocomplete="off" placeholder="เลือกจากรายการ หรือพิมพ์ชื่อรุ่น" disabled />
+              <ul class="combo__list" id="model-list" role="listbox" hidden></ul>
+            </div>
           </label>
           <label class="field">
             <span class="label">สีที่ต้องการ</span>
-            <input name="otherColor" list="color-list" maxlength="40" autocomplete="off" placeholder="เลือกจากรายการ หรือพิมพ์สี" disabled />
-            <datalist id="color-list"></datalist>
+            <div class="combo">
+              <input name="otherColor" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="color-list" maxlength="40" autocomplete="off" placeholder="เลือกจากรายการ หรือพิมพ์สี" disabled />
+              <ul class="combo__list" id="color-list" role="listbox" hidden></ul>
+            </div>
           </label>
           <small>ของแถมและราคาเป็นไปตามโปรโมชั่นของรุ่นนั้น</small>
         </div>
