@@ -4,13 +4,7 @@ interface Props {
   promo?: boolean
 }
 const { promo = false } = Astro.props
-const perks = [
-  "ฟรีดาวน์* • ไม่ต้องค้ำ*",
-  "ดอกเบี้ยเริ่ม 0.99%/เดือน*",
-  "ผ่อนเริ่มประมาณ 1,441 บาท/เดือน*",
-  "จอง RZ5 ถึง 13 ธ.ค. 2569 22.00 น. รับของแถมพิเศษ 4 รายการ*",
-  "ฟรีทะเบียน + ประกันภัย พ.ร.บ. มูลค่า 1,500 บาท"
-]
+const perks = ["ฟรีดาวน์ ไม่ต้องค้ำ*", "ดอกเบี้ยเริ่ม 0.99%/เดือน*", "ผ่อนเริ่ม ~1,441 บาท/เดือน*", "ฟรีทะเบียน + พ.ร.บ. 1,500 บาท"]
 ---
 
 <header class:list={["brand", { "brand--promo": promo }]}>
@@ -29,10 +23,8 @@ const perks = [
       <>
         <p class="price">ราคาพิเศษ <b>46,900</b> บาท*</p>
         <p class="price__note"><span class="nw">ราคาเปิดตัว <s>63,900</s> บาท</span> · <span class="nw">ได้รับสิทธิ์คนละคัน Plus 17,000 บาท*</span> · <span class="nw">โปรโมชั่นเดียวกับ Motor Expo 2026</span></p>
-        <details class="perks">
-          <summary>ดูโปรโมชั่นทั้งหมด</summary>
-          <ul>{perks.map((p) => <li>{p}</li>)}</ul>
-        </details>
+        <ul class="perks">{perks.map((p) => <li>{p}</li>)}</ul>
+        <p class="perks__note">*เป็นไปตามเงื่อนไขภาครัฐและบริษัทไฟแนนซ์</p>
       </>
     )
   }

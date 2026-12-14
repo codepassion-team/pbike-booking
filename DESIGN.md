@@ -110,10 +110,10 @@ components:
     backgroundColor: "{colors.obsidian}"
     rounded: "{rounded.md}"
     padding: "16px 12px"
-  gift-bar:
-    backgroundColor: "{colors.red-wash}"
-    rounded: "{rounded.md}"
-    padding: "12px 14px"
+  perk-chip:
+    textColor: "{colors.platinum}"
+    rounded: "{rounded.sm}"
+    padding: "4px 9px"
 ---
 
 # Design System: P-Bike EV · DECO RZ5 Booking
@@ -124,7 +124,7 @@ components:
 
 This is the paper a salesperson fills in at the dealership counter, rebuilt as one dark column on a phone. It is not a promo poster. The ground is near-black obsidian, sections sit on gunmetal cards edged with hairlines, and the type is platinum. The buyer works through it top to bottom: who you are, which bike and colour, what to transfer, then proof. Density is calm and single-column, never more than 560px wide, built for the LINE and Facebook in-app browsers where nearly all traffic arrives.
 
-Racing red comes from the promotion poster. As a fill it does three jobs only: the live gift bar, the current selection, and the one primary action. As decoration it appears only as small marks: the red "5" in the wordmark, the short rule under the title, and the dashes in the perk list. Everything else stays neutral. Numbers carry the weight. Price, deposit amount, remaining gifts and the booking code are set in the squared Bai Jamjuree face with tabular figures, so the figures read as a spec sheet rather than as sales copy.
+Racing red comes from the promotion poster. As a fill it does two jobs only: the current selection and the one primary action. As decoration it appears only as small marks: the red "5" in the wordmark and the short rule under the title. Everything else stays neutral. Numbers carry the weight. Price, deposit amount, remaining gifts and the booking code are set in the squared Bai Jamjuree face with tabular figures, so the figures read as a spec sheet rather than as sales copy.
 
 The world is dark-only (`color-scheme: dark`). Depth comes from tone and hairlines, not shadows. The only real lift belongs to the white QR plate and the primary button.
 
@@ -140,10 +140,10 @@ The world is dark-only (`color-scheme: dark`). Depth comes from tone and hairlin
 A near-monochrome cold graphite ramp with one racing-red accent and one quiet success green.
 
 ### Primary
-- **Racing Red** (`red`): selected segmented options, the selected colour chip's border and inner ring, the gift-bar fill, the form title's short rule, perk-list dashes, the browser accent colour and text selection, and the primary button fill. White text on it (5.0:1).
+- **Racing Red** (`red`): selected segmented options, the selected colour chip's border and inner ring, the form title's short rule, the browser accent colour and text selection, and the primary button fill. White text on it (5.0:1).
 - **Ignition Red** (`red-hi`): the primary button on hover and every focus outline (2px, offset 2px).
 - **Signal Pink-Red** (`red-ink`): red as text on dark, such as the hero price, the payment tag, error messages, invalid-input borders and the gift icon (5.6:1 on gunmetal).
-- **Ember Wash** (`red-wash`): the gift bar's ground and the selected colour chip's fill. It is the only tinted surface.
+- **Ember Wash** (`red-wash`): the selected colour chip's fill. It is the only tinted surface.
 
 ### Secondary
 - **Pit-Lane Green** (`ok`): confirmation only, such as an attached-file icon and the success page's gift note. It never fills a surface.
@@ -158,9 +158,9 @@ A near-monochrome cold graphite ramp with one racing-red accent and one quiet su
 - **Steel Dim** (`steel-dim`): placeholders and drop-zone hover borders only (5.6:1 on field).
 
 ### Named Rules
-**The Live-or-Chosen Rule.** A red fill or red border appears only where something is live (gift count), chosen (selection) or the next action (submit). Decorative red is limited to small marks: the wordmark "5", the 28×3px rule under the title, and 6×2px list dashes. Labels and badges stay neutral, and section step numbers are outlined, never red.
+**The Live-or-Chosen Rule.** A red fill or red border appears only where something is chosen (selection) or the next action (submit). Decorative red is limited to small marks: the wordmark "5" and the 28×3px rule under the title. Promotion perks are neutral chips, never red. Labels and badges stay neutral, and section step numbers are outlined, never red.
 
-**The Tone-Not-Tint Rule.** Surfaces step through obsidian, field and gunmetal. Ember Wash is the only coloured surface and stays reserved for gift and selection.
+**The Tone-Not-Tint Rule.** Surfaces step through obsidian, field and gunmetal. Ember Wash is the only coloured surface and stays reserved for selection.
 
 ## Typography
 
@@ -185,7 +185,7 @@ A near-monochrome cold graphite ramp with one racing-red accent and one quiet su
 
 ## Layout
 
-A single centred column, `max-width: 560px`, with 16px side gutters and safe-area padding at the top and bottom. The brand bar sits above the sheet, and the sheet stacks the gift bar, status banner, title, three numbered cards, consents, verification and the full-width button, 16px apart. Inside a card the fields sit 18px apart, and a label sits 8px above its control. Colour chips use a three-column grid with 8px gaps, and segmented controls split their width equally. There are no breakpoints. The column simply narrows, and the wordmark and QR plate scale with `clamp()` and `min(248px, 76vw)`.
+A single centred column, `max-width: 560px`, with 16px side gutters and safe-area padding at the top and bottom. The brand bar sits above the sheet, and the sheet stacks the status banner, title, three numbered cards, consents, verification and the full-width button, 16px apart. Inside a card the fields sit 18px apart, and a label sits 8px above its control. Colour chips use a three-column grid with 8px gaps, and segmented controls split their width equally. There are no breakpoints. The column simply narrows, and the wordmark and QR plate scale with `clamp()` and `min(248px, 76vw)`.
 
 ## Elevation & Depth
 
@@ -202,7 +202,7 @@ The system is flat at rest. Depth comes from tone: recessed wells (obsidian, fie
 
 ## Shapes
 
-Corners are sharp but softened: 4px on segment buttons inside their track, 6px on inputs, chips, badges and thumbnails, and 10px on cards, panels, the gift bar, banners and the main button. A full pill (999px) is used only for the small "deducted at delivery" payment tag. Borders are 1px hairlines. Upload drop zones use a dashed hairline that becomes solid green once a file is attached. Paint samples are 32px circles.
+Corners are sharp but softened: 4px on segment buttons inside their track, 6px on inputs, chips, badges and thumbnails, and 10px on cards, panels, banners and the main button. A full pill (999px) is used only for the small "deducted at delivery" payment tag. Borders are 1px hairlines. Upload drop zones use a dashed hairline that becomes solid green once a file is attached. Paint samples are 32px circles.
 
 ## Components
 
@@ -242,8 +242,8 @@ A Field row with a 1px dashed Hairline Strong border and 10px corners. It holds 
 ### Payment panel (signature)
 An Obsidian well with a Hairline Strong border and 10px corners, all centred. The deposit amount in Numeral style sits next to a red-ink outlined pill tag, with the "n units × 1,000" calculation below it in Steel. Under that is the white QR plate (12px padding, 10px corners, QR lift) and then the caption and bank details. The amount and the QR swap together when the unit count changes.
 
-### Live gift bar (signature)
-An Ember Wash panel with a dark red hairline (`#5a1a1e`). It shows the gift icon, the offer line, and the remaining count right-aligned in Bai Jamjuree 1.25rem white. Under that is a 4px track (`#3b1216`) whose Racing Red fill scales from the left once on load (1.2s, `cubic-bezier(0.16, 1, 0.3, 1)`).
+### Perk chips
+The brand header lists the finance and registration perks as a wrapping row of chips: 1px Hairline Strong border, 6px corners, translucent obsidian fill so the hero bike shows through, platinum 0.82rem text that never wraps inside a chip. Every conditional perk keeps its asterisk, and one Steel footnote line under the row carries the condition. No icons, no bullets, no "see all" disclosure: every perk is visible at once.
 
 ### Brand header (campaign lockup)
 Follows the client's own RZ5 poster. The lockup is DECO, a 1px `rule-strong` hairline, then the P-Bike EV mark, sitting straight on the obsidian ground with no plate behind it. DECO uses the reversed file `public/logo-deco-rev.png` (white with the lime drop kept). P-Bike uses `public/logo-pbike-rev.png`, where only the black and grey ink is turned white and teal, green, orange and blue stay original. The header box carries the RZ5 cut from the poster (`public/rz5-hero.webp`), `object-fit: cover`, darkened, and masked to transparent on the left (under the text), the right, and the bottom. The status link is a translucent obsidian pill. On white paper (booking document and PDF) the original full-colour files `logo-pbike.png` and `logo-deco.png` are used, with clear space around them.

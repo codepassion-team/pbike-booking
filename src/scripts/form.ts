@@ -1,6 +1,6 @@
 import { DRAFT_KEY, NotReadyError, getStatus, type Draft } from "./api"
 import { $, showFile, toJpeg } from "./ui"
-import { THANKS_UNTIL, MAX_UNITS, RZ5, isValidEmail, isValidName, isValidNationalId, isValidThaiPhone, normalizeNationalId, normalizePhone } from "../lib/booking"
+import { MAX_UNITS, OTHER_MODELS, RZ5, isValidEmail, isValidName, isValidNationalId, isValidThaiPhone, normalizeNationalId, normalizePhone } from "../lib/booking"
 
 const form = $<HTMLFormElement>("#booking-form")
 const submit = $<HTMLButtonElement>("#submit")
@@ -50,7 +50,6 @@ async function load() {
     const s = await getStatus()
     open = s.open
     if (!s.open) showBanner("ปิดรับจองแล้ว")
-    $("#gift").hidden = !s.open || Date.now() > THANKS_UNTIL
   } catch (e) {
     open = false
     if (e instanceof NotReadyError) showBanner("ระบบจองยังไม่พร้อม")
@@ -63,6 +62,7 @@ async function load() {
 form.addEventListener("change", (e) => {
   const t = e.target as HTMLInputElement
   if (t.name === "qty" || t.name === "model") showPanels()
+  if (t.name === "otherModel") $("#color-list").replaceChildren(...(OTHER_MODELS[t.value.trim()] ?? []).map((c) => new Option(c)))
   if (t.type === "file") showFile(t)
   syncSubmit()
 })
