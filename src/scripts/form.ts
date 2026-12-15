@@ -1,6 +1,6 @@
 import { DRAFT_KEY, NotReadyError, getStatus, type Draft } from "./api"
 import { $, showFile, toJpeg } from "./ui"
-import { THANKS_UNTIL, MAX_UNITS, RZ5, isValidEmail, isValidName, isValidNationalId, isValidThaiPhone, normalizeNationalId, normalizePhone } from "../lib/booking"
+import { MAX_UNITS, OTHER_MODELS, RZ5, isValidEmail, isValidName, isValidNationalId, isValidThaiPhone, normalizeNationalId, normalizePhone } from "../lib/booking"
 
 const form = $<HTMLFormElement>("#booking-form")
 const submit = $<HTMLButtonElement>("#submit")
@@ -44,13 +44,78 @@ function vehicle(d: FormData) {
   return { model: s("otherModel"), colors: Array.from({ length: n }, () => s("otherColor")) }
 }
 
+// Native <datalist> popups can't be sized to the field, so suggestions are our own listbox, still accepting free text.
+function combo(input: HTMLInputElement, list: HTMLElement, items: () => string[]) {
+  let active = -1
+  const opts = () => Array.from(list.children) as HTMLElement[]
+  const mark = (i: number) => {
+    active = i
+    opts().forEach((o, j) => o.setAttribute("aria-selected", String(j === i)))
+    if (i < 0) return input.removeAttribute("aria-activedescendant")
+    input.setAttribute("aria-activedescendant", opts()[i].id)
+    opts()[i].scrollIntoView({ block: "nearest" })
+  }
+  const close = () => {
+    list.hidden = true
+    input.setAttribute("aria-expanded", "false")
+    mark(-1)
+  }
+  // filter=false shows everything, so reopening a field that already holds a pick lists the other choices too.
+  const show = (filter: boolean) => {
+    const q = input.value.trim().toLowerCase()
+    const shown = items().filter((v) => !filter || v.toLowerCase().includes(q))
+    list.replaceChildren(
+      ...shown.map((v, i) => {
+        const li = document.createElement("li")
+        li.id = `${list.id}-${i}`
+        li.setAttribute("role", "option")
+        li.textContent = v
+        return li
+      })
+    )
+    list.hidden = !shown.length
+    input.setAttribute("aria-expanded", String(!!shown.length))
+    mark(-1)
+  }
+  const pick = (v: string) => {
+    input.value = v
+    close()
+    input.dispatchEvent(new Event("change", { bubbles: true }))
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+  }
+  input.addEventListener("focus", () => show(false))
+  input.addEventListener("click", () => list.hidden && show(false))
+  input.addEventListener("input", (e) => e.isTrusted && show(true))
+  input.addEventListener("blur", close)
+  input.addEventListener("keydown", (e) => {
+    const n = opts().length
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault()
+      if (list.hidden) return show(false)
+      mark((active + (e.key === "ArrowDown" ? 1 : n - 1)) % n)
+    } else if (e.key === "Enter" && !list.hidden && active >= 0) {
+      e.preventDefault()
+      pick(opts()[active].textContent!)
+    } else if (e.key === "Escape") close()
+  })
+  // mousedown would blur the input and close the list before the click lands.
+  list.addEventListener("mousedown", (e) => e.preventDefault())
+  list.addEventListener("click", (e) => {
+    e.preventDefault() // the list sits inside a <label>, whose activation would click the input and reopen it
+    const li = (e.target as HTMLElement).closest("li")
+    if (li) pick(li.textContent!)
+  })
+}
+const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement
+combo(field("otherModel"), $("#model-list"), () => Object.keys(OTHER_MODELS))
+combo(field("otherColor"), $("#color-list"), () => OTHER_MODELS[field("otherModel").value.trim()] ?? [])
+
 async function load() {
   banner.hidden = true
   try {
     const s = await getStatus()
     open = s.open
     if (!s.open) showBanner("ปิดรับจองแล้ว")
-    $("#gift").hidden = !s.open || Date.now() > THANKS_UNTIL
   } catch (e) {
     open = false
     if (e instanceof NotReadyError) showBanner("ระบบจองยังไม่พร้อม")

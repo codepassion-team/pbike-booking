@@ -155,38 +155,27 @@ a {
   color: var(--steel);
 }
 .perks {
-  margin-top: 12px;
-  font-size: 0.88rem;
-}
-.perks summary {
-  cursor: pointer;
-  color: var(--platinum);
-  font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  text-decoration-color: var(--rule-strong);
-  width: fit-content;
-}
-.perks ul {
-  margin: 10px 0 0;
+  margin: 12px 0 0;
   padding: 0;
   list-style: none;
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   gap: 6px;
-  color: var(--steel);
 }
 .perks li {
-  padding-left: 16px;
-  position: relative;
+  padding: 4px 9px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-s);
+  background: rgb(8 10 12 / 0.7);
+  font-size: 0.82rem;
+  color: var(--platinum);
+  white-space: nowrap;
 }
-.perks li::before {
-  content: "";
-  position: absolute;
-  left: 2px;
-  top: 0.7em;
-  width: 6px;
-  height: 2px;
-  background: var(--red);
+.perks__note {
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+  color: var(--steel);
+  text-shadow: 0 1px 10px rgb(0 0 0 / 0.9);
 }
 
 /* ---------- sheet ---------- */
@@ -200,50 +189,6 @@ a {
 form {
   display: grid;
   gap: 16px;
-}
-
-/* live gift bar */
-.gift {
-  background: var(--red-wash);
-  border: 1px solid #5a1a1e;
-  border-radius: var(--r);
-  padding: 12px 14px;
-  display: grid;
-  gap: 10px;
-}
-.gift__text {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  font-size: 0.92rem;
-  font-weight: 500;
-}
-.gift__text svg {
-  color: var(--red-ink);
-  flex: none;
-}
-.gift__text b {
-  display: block;
-  font: 700 1rem/1.35 var(--display);
-}
-.gift__text small {
-  display: block;
-  color: var(--steel);
-  font-size: 0.85rem;
-}
-.gift__list {
-  margin: 0;
-  padding-left: 30px;
-  display: grid;
-  gap: 2px;
-  font-size: 0.9rem;
-}
-.gift__until {
-  margin: 0;
-  font-size: 0.82rem;
-  color: var(--steel);
 }
 
 .banner {
@@ -379,6 +324,38 @@ input[aria-invalid="true"] {
 .other {
   display: grid;
   gap: 14px;
+}
+/* suggestion list, as wide as its input */
+.combo {
+  position: relative;
+}
+.combo input {
+  padding-right: 40px;
+  background: var(--field) no-repeat right 14px center / 14px
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a4abb3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+.combo__list {
+  position: absolute;
+  inset: calc(100% + 4px) 0 auto;
+  z-index: 5;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  max-height: 264px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--gunmetal-2);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-s);
+}
+.combo__list li {
+  padding: 10px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.combo__list li:hover,
+.combo__list li[aria-selected="true"] {
+  background: var(--field);
 }
 
 /* segmented control */

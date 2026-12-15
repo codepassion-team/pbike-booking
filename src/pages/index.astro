@@ -4,7 +4,7 @@ import Icon from "../components/Icon.astro"
 import Brand from "../components/Brand.astro"
 import Steps from "../components/Steps.astro"
 import Footer from "../components/Footer.astro"
-import { COLORS, COLOR_NAMES, GIFT_LIMIT, MAX_UNITS, RZ5, THANKS_GIFTS, THANKS_UNTIL_LABEL } from "../lib/booking"
+import { COLORS, COLOR_NAMES, MAX_UNITS, RZ5 } from "../lib/booking"
 
 const units = Array.from({ length: MAX_UNITS }, (_, i) => i + 1)
 ---
@@ -13,15 +13,6 @@ const units = Array.from({ length: MAX_UNITS }, (_, i) => i + 1)
   <Brand promo />
 
   <main class="sheet">
-    <div id="gift" class="gift" hidden>
-      <p class="gift__text">
-        <Icon name="gift" />
-        <span><b>DECO ขอมอบของแถมพิเศษแทนคำขอบคุณ</b><small><span class="nw">สำหรับผู้จอง RZ5</span> <span class="nw">ที่ไม่ทันโปรโมชั่น {GIFT_LIMIT} คันแรก</span></small></span>
-      </p>
-      <ul class="gift__list">{THANKS_GIFTS.map((g) => <li>{g}</li>)}</ul>
-      <p class="gift__until">แนบสลิปภายใน <span class="nw">{THANKS_UNTIL_LABEL}</span></p>
-    </div>
-
     <p id="status-banner" class="banner" role="status" hidden>
       <Icon name="alert" />
       <span id="status-msg"></span>
@@ -45,7 +36,6 @@ const units = Array.from({ length: MAX_UNITS }, (_, i) => i + 1)
         <li><Icon name="idcard" size={18} /><span><b>บัตรประชาชน</b> ถ่ายรูปให้เห็นชื่อและเลขบัตรชัดเจน</span></li>
         <li><Icon name="phone" size={18} /><span><b>แอปธนาคาร</b> ที่สแกนพร้อมเพย์ได้ สำหรับโอนค่าจอง 1,000 บาท ในขั้นที่ 2</span></li>
       </ul>
-      <p>ของแถมพิเศษ RZ5 นับตามเวลาที่แนบสลิปโอนเงิน <span class="nw">ภายใน {THANKS_UNTIL_LABEL}</span></p>
     </section>
 
     <form id="booking-form" novalidate>
@@ -99,13 +89,19 @@ const units = Array.from({ length: MAX_UNITS }, (_, i) => i + 1)
         <div class="other" data-model-panel="other" hidden>
           <label class="field">
             <span class="label">ชื่อรุ่น</span>
-            <input name="otherModel" maxlength="60" autocomplete="off" placeholder="เช่น Hannah, Luciano, S45 Plus" disabled />
+            <div class="combo">
+              <input name="otherModel" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="model-list" maxlength="60" autocomplete="off" placeholder="เลือกจากรายการ หรือพิมพ์ชื่อรุ่น" disabled />
+              <ul class="combo__list" id="model-list" role="listbox" hidden></ul>
+            </div>
           </label>
           <label class="field">
             <span class="label">สีที่ต้องการ</span>
-            <input name="otherColor" maxlength="40" autocomplete="off" placeholder="เช่น แดง, ขาว" disabled />
+            <div class="combo">
+              <input name="otherColor" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="color-list" maxlength="40" autocomplete="off" placeholder="เลือกจากรายการ หรือพิมพ์สี" disabled />
+              <ul class="combo__list" id="color-list" role="listbox" hidden></ul>
+            </div>
           </label>
-          <small>ของแถมเป็นไปตามโปรโมชั่นของรุ่นนั้น</small>
+          <small>ของแถมและราคาเป็นไปตามโปรโมชั่นของรุ่นนั้น</small>
         </div>
         {units.map((n) => (
           <div class="field" data-model-panel={RZ5} data-unit={n} hidden={n > 1} role="radiogroup" aria-labelledby={`color-label-${n}`}>
