@@ -56,9 +56,9 @@ var SEED = [
     ["Yadea", "GT80-P"], ["Yadea", "GT80", "ขาว, เทาฟ้า, แดง"], ["Yadea", "OSTA", "ขาว, เทา, ดำ"], ["Yadea", "GS70", "ขาว, เทา, ดำ"], ["Yadea", "RS20-P"],
     ["EM", "Legend Vintage"], ["EM", "Legend Pro"], ["EM", "Milano"], ["EM", "Arena", "ส้ม-เทา, น้ำเงิน-ขาว, แดง-ดำ"], ["EM", "Owen Long Range"],
     ["Sagasonic", "Queen"], ["Sagasonic", "Duke"], ["Sagasonic", "Baron"], ["Sagasonic", "SA-004Q"], ["Sagasonic", "SA-002Q"],
-    // AJ EV promotion 4 Jan - 31 Mar 2570, from the dealer's price picture; colours not given
-    ["AJ EV", "NCV", "", 139990, 17000, 10000], ["AJ EV", "GODDESS", "", 69990, 17000, 10000],
-    ["AJ EV", "BEATS", "", 59990, 17000, 5000], ["AJ EV", "TAURUS", "", 44990, 17000, ""]
+    // AJ EV promotion 4 Jan - 31 Mar 2570, from the dealer's price picture; colours from aj-ev.com product pages
+    ["AJ EV", "NCV", "เทา, ขาว", 139990, 17000, 10000], ["AJ EV", "GODDESS", "ขาว, เทา, ดำ, น้ำเงิน", 69990, 17000, 10000],
+    ["AJ EV", "BEATS", "ขาวมุก, แดง, น้ำเงิน, เงิน, ดำ, ฟ้า", 59990, 17000, 5000], ["AJ EV", "TAURUS", "เขียว, แดง, ขาว, เทา", 44990, 17000, ""]
   ]
 );
 

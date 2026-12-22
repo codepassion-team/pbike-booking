@@ -675,7 +675,12 @@ describe("catalogue setup", () => {
     }
     expect(c.models.find((m: { id: string }) => m.id === "RZ5").colors).toEqual([...COLORS])
     expect(["RZ5", "AJ EV NCV", "AJ EV GODDESS", "AJ EV BEATS", "AJ EV TAURUS"].map(net)).toEqual([46900, 112990, 42990, 37990, 27990])
-    expect(c.models.filter((m: { brand: string }) => m.brand === "AJ EV").every((m: { colors: string[] }) => !m.colors.length)).toBe(true)
+    expect(c.models.filter((m: { brand: string }) => m.brand === "AJ EV").map((m: { colors: string[] }) => m.colors)).toEqual([
+      ["เทา", "ขาว"],
+      ["ขาว", "เทา", "ดำ", "น้ำเงิน"],
+      ["ขาวมุก", "แดง", "น้ำเงิน", "เงิน", "ดำ", "ฟ้า"],
+      ["เขียว", "แดง", "ขาว", "เทา"]
+    ])
     expect(c.models.find((m: { id: string }) => m.id === "DECO Hannah").colors).toEqual(["แดง", "ฟ้า", "ขาว", "ดำ", "เทา"])
     expect(c.models.find((m: { id: string }) => m.id === "Yadea GT80-P")).toMatchObject({ brand: "Yadea", model: "GT80-P", open: true })
     expect(c.models.length).toBe(1 + 10 + 6 + 5 + 5 + 5 + 4)
