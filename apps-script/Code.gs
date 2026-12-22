@@ -402,7 +402,9 @@ function selectForPrint_(rows, req) {
   var out = { tokens: [], skipped: 0, notFound: [] };
   var bad = function (msg) { out.error = msg; return out; };
   var pick;
-  if (req.by === "date") {
+  if (req.by === "all") {
+    pick = function () { return true; };
+  } else if (req.by === "date") {
     var f = str_(req.from), t = str_(req.to);
     if (!dayKey_(f) || !dayKey_(t) || f > t) return bad("ช่วงวันที่ไม่ถูกต้อง");
     pick = function (r) { var d = dayKey_(r.bookedAt) || dayKey_(r.slipAt); return d >= f && d <= t && d !== ""; };
@@ -854,34 +856,92 @@ function print_(body) {
   return { ok: true, data: data, texts: readTexts_() };
 }
 
+// Lives inside the light Google Sheets sidebar (300px), so it is light, unlike the dark booking site.
 function sidebarHtml_() {
-  return '<!DOCTYPE html><html><head><base target="_top"><style>' +
-    'body{font:13px/1.5 sans-serif;margin:12px;color:#222}fieldset{border:1px solid #ccc;margin:0 0 10px;padding:8px}' +
-    'label{display:block;margin:4px 0}input[type=date],input[type=text],textarea{width:100%;box-sizing:border-box}' +
-    'button{padding:8px 12px;width:100%}#out{margin-top:12px}#out a{display:block;padding:10px;background:#c00;color:#fff;text-align:center;text-decoration:none;border-radius:4px}' +
-    '.err{color:#b00020}</style></head><body>' +
-    '<form id="f"><fieldset><legend>เลือกใบจองที่จะพิมพ์</legend>' +
-    '<label><input type="radio" name="by" value="date" checked> ตามวันที่จอง</label>' +
-    '<label>ตั้งแต่ <input type="date" id="from"></label><label>ถึง <input type="date" id="to"></label>' +
-    '<label><input type="radio" name="by" value="number"> ตามเลขที่ใบจอง</label>' +
-    '<label>จาก <input type="text" id="nfrom" placeholder="PB-6912-0001"></label><label>ถึง <input type="text" id="nto" placeholder="PB-6912-0020"></label>' +
-    '<label><input type="radio" name="by" value="list"> ตามรายการ (เลขที่ใบจองหรือรหัสจอง คั่นด้วยเว้นวรรค ลูกน้ำ หรือขึ้นบรรทัดใหม่)</label>' +
-    '<label for="text">รายการ</label><textarea id="text" rows="4"></textarea>' +
-    '<label><input type="radio" name="by" value="rows"> แถวที่เลือกใน Sheet</label></fieldset>' +
-    '<button type="submit" id="go">สร้างงานพิมพ์</button></form><div id="out" role="status"></div>' +
-    '<script>' +
-    'var f=document.getElementById("f"),out=document.getElementById("out"),go=document.getElementById("go");' +
-    'function v(i){return document.getElementById(i).value}' +
-    'function add(t,cls){var p=document.createElement("p");p.textContent=t;p.className=cls||"";out.appendChild(p)}function say(t,cls){out.textContent="";add(t,cls)}' +
-    'f.addEventListener("submit",function(e){e.preventDefault();' +
-    'var by=f.elements.by.value;' +
-    'var req=by==="date"?{by:by,from:v("from"),to:v("to")}:by==="number"?{by:by,from:v("nfrom").trim(),to:v("nto").trim()}:by==="list"?{by:by,text:v("text")}:{by:by};' +
-    'go.disabled=true;say("กำลังเตรียมงานพิมพ์…");' +
-    'google.script.run.withSuccessHandler(function(r){go.disabled=false;' +
-    'if(!r||!r.ok){say(r&&r.message||"ไม่สำเร็จ","err");return}' +
-    'say("พบ "+r.count+" ใบ"+(r.skipped?" · ข้าม "+r.skipped+" (ยกเลิก/สลิปไม่ผ่าน/ไม่มีลิงก์)":""));' +
-    'if(r.notFound&&r.notFound.length)add("ไม่พบ: "+r.notFound.join(", "),"err");' +
-    'var a=document.createElement("a");a.href=r.url;a.target="_blank";a.rel="noopener";a.textContent="เปิดหน้าพิมพ์ ("+r.count+" ใบ)";out.appendChild(a)' +
-    '}).withFailureHandler(function(e){go.disabled=false;say("ไม่สำเร็จ: "+(e&&e.message||e),"err")}).printJob(req)});' +
-    '</script></body></html>';
+  return `<!DOCTYPE html><html lang="th"><head><base target="_top">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light;--ink:#1b1f24;--soft:#56606b;--line:#cdd3da;--red:#d71920;--red-deep:#b5141a;--wash:#fdf2f2}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;padding:4px 16px 24px;font:14px/1.5 Anuphan,sans-serif;color:var(--ink);accent-color:var(--red)}
+::selection{background:#f8cfd1}
+p{margin:0;text-wrap:pretty}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+legend{padding:0;margin-bottom:10px;font-weight:600;font-size:15px}
+.ways{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.way+.way{border-top:1px solid var(--line)}
+.way:has(>.pick input:checked){background:var(--wash)}
+.pick{display:grid;grid-template-columns:18px 1fr;gap:0 10px;padding:11px 12px;cursor:pointer}
+.pick:hover{background:#f5f7f9}
+.way:has(>.pick input:checked) .pick:hover{background:none}
+.pick input{margin:2px 0 0;width:18px;height:18px}
+.pick b{font-weight:600}
+.pick small{grid-column:2}
+small{font-size:12.5px;line-height:1.45;color:var(--soft)}
+.more{padding:2px 12px 14px 40px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.more label{display:grid;gap:4px;font-size:13px}
+input[type=date],input[type=text],textarea{width:100%;min-height:38px;padding:7px 10px;font:inherit;font-size:14px;color:inherit;background:#fff;border:1px solid #8b949e;border-radius:6px}
+textarea{min-height:84px;resize:vertical}
+::placeholder{color:#69727d;opacity:1}
+.quick{display:flex;flex-wrap:wrap;gap:6px}
+button,.go{font:inherit;cursor:pointer}
+.quick button{padding:5px 10px;font-size:13px;color:inherit;background:#fff;border:1px solid #8b949e;border-radius:6px}
+.quick button:hover{border-color:var(--ink)}
+.quick button[aria-pressed=true]{color:var(--red-deep);font-weight:600;border-color:var(--red)}
+.go{display:block;width:100%;margin-top:14px;padding:11px 14px;font-weight:600;font-size:15px;text-align:center;text-decoration:none;color:#fff;background:var(--red);border:0;border-radius:8px}
+.go:hover{background:var(--red-deep)}
+.go:disabled{cursor:progress;background:#6b737c}
+:is(button,a,input,textarea):focus-visible{outline:2px solid var(--red-deep);outline-offset:2px}
+#out{display:grid;gap:4px}
+#out:not(:empty){margin-top:16px}
+#out strong{font-size:18px;font-weight:600}
+.err{color:#a3141a}
+.again{display:block;margin:10px auto 0;padding:6px 10px;color:var(--ink);background:none;border:0;text-decoration:underline;text-underline-offset:3px}
+</style></head><body>
+<form id="f">
+<fieldset><legend>จะพิมพ์ใบจองไหนบ้าง</legend><div class="ways">
+<div class="way"><label class="pick"><input type="radio" name="by" value="date" checked><b>ตามวันที่จอง</b></label>
+<div class="more"><div class="quick" role="group" aria-label="ช่วงวันที่ลัด"><button type="button" data-days="0">วันนี้</button><button type="button" data-days="6">7 วันล่าสุด</button><button type="button" data-days="month">เดือนนี้</button></div>
+<label>ตั้งแต่วันที่<input type="date" id="from" required></label><label>ถึงวันที่<input type="date" id="to" required></label></div></div>
+<div class="way"><label class="pick"><input type="radio" name="by" value="number"><b>ตามช่วงเลขที่ใบจอง</b></label>
+<div class="more"><label>จากเลขที่<input type="text" id="nfrom" placeholder="PB-6912-0001" autocomplete="off" required></label><label>ถึงเลขที่<input type="text" id="nto" placeholder="PB-6912-0020" autocomplete="off" required></label></div></div>
+<div class="way"><label class="pick"><input type="radio" name="by" value="list"><b>ระบุทีละใบ</b></label>
+<div class="more"><label for="text">เลขที่ใบจอง หรือรหัสจอง</label><textarea id="text" placeholder="PB-6912-0001&#10;RZ5-90769C" aria-describedby="text-hint" required></textarea><small id="text-hint">ใส่ได้หลายใบ บรรทัดละใบ หรือคั่นด้วยเว้นวรรค</small></div></div>
+<div class="way"><label class="pick"><input type="radio" name="by" value="rows"><b>แถวที่เลือกในตาราง</b></label>
+<div class="more"><small>ลากเลือกแถวในแท็บ Bookings ก่อน แล้วกดเตรียมใบจอง</small></div></div>
+<div class="way"><label class="pick"><input type="radio" name="by" value="all"><b>ทั้งหมด</b></label></div>
+</div></fieldset>
+<button type="submit" class="go" id="go">เตรียมใบจอง</button>
+</form>
+<div id="out" role="status"></div>
+<div id="done" hidden><a class="go" id="open" target="_blank" rel="noopener"></a><button type="button" class="again" id="again">เลือกใบจองใหม่</button></div>
+<script>
+var $=function(i){return document.getElementById(i)},f=$("f"),out=$("out"),go=$("go"),done=$("done"),run=0;
+function add(t,tag,cls){var e=document.createElement(tag||"p");e.textContent=t;e.className=cls||"";out.appendChild(e)}
+function reset(){run++;out.textContent="";done.hidden=true;go.hidden=false;go.disabled=false;go.textContent="เตรียมใบจอง"}
+function fail(t){reset();add(t,"p","err")}
+function day(d){return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
+function quick(b){var d=new Date();$("to").value=day(d);if(b.dataset.days==="month")d.setDate(1);else d.setDate(d.getDate()-Number(b.dataset.days));$("from").value=day(d);mark(b)}
+function mark(b){document.querySelectorAll(".quick button").forEach(function(x){x.setAttribute("aria-pressed",String(x===b))})}
+function show(){f.querySelectorAll(".way").forEach(function(w){var on=w.querySelector("[name=by]").checked,m=w.querySelector(".more");if(!m)return;m.hidden=!on;m.querySelectorAll("input,textarea").forEach(function(i){i.disabled=!on})})}
+f.addEventListener("click",function(e){var b=e.target.closest("[data-days]");if(b){quick(b);reset()}});
+f.addEventListener("input",function(e){if(e.target.type==="date")mark(null);if(e.target.name==="by")show();reset()});
+$("again").addEventListener("click",function(){reset();f.querySelector("[name=by]:checked").focus()});
+f.addEventListener("submit",function(e){e.preventDefault();
+var by=f.elements.by.value,v=function(i){return $(i).value.trim()};
+var req=by==="date"?{by:by,from:v("from"),to:v("to")}:by==="number"?{by:by,from:v("nfrom").toUpperCase(),to:v("nto").toUpperCase()}:by==="list"?{by:by,text:v("text")}:{by:by};
+reset();var mine=run;go.disabled=true;go.textContent="กำลังรวบรวมใบจอง…";
+google.script.run.withSuccessHandler(function(r){if(mine!==run)return;
+if(!r||!r.ok)return fail(r&&r.message||"เตรียมใบจองไม่สำเร็จ ลองกดอีกครั้ง");
+go.hidden=true;add("พร้อมพิมพ์ "+r.count+" ใบ","strong");
+if(r.skipped)add("ไม่รวม "+r.skipped+" ใบที่ยกเลิก สลิปไม่ผ่าน หรือยังไม่ได้ออกเลขที่");
+if(r.notFound&&r.notFound.length)add("ไม่พบ: "+r.notFound.join(", "),"p","err");
+add("เลือกพิมพ์ตารางสรุปหรือใบจองได้ในหน้าถัดไป ลิงก์ใช้ได้ 30 นาที","small");
+$("open").href=r.url;$("open").textContent="เปิดหน้าพิมพ์";done.hidden=false;$("open").focus()
+}).withFailureHandler(function(e){if(mine!==run)return;var m=String(e&&e.message||e);
+fail(/PERMISSION_DENIED|permission|สิทธิ์/i.test(m)?"Google ไม่ให้สิทธิ์บัญชีนี้ ถ้าล็อกอินหลายบัญชีอยู่ ให้เปิด Sheet ในหน้าต่างที่ล็อกอินบัญชีเดียวแล้วลองใหม่":"เตรียมใบจองไม่สำเร็จ ลองกดอีกครั้ง ("+m+")")
+}).printJob(req)});
+show();quick(f.querySelector('[data-days="6"]'));
+</script></body></html>`;
 }

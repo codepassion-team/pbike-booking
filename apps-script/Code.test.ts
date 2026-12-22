@@ -494,6 +494,12 @@ describe("print", () => {
     expect(r.url).toBe("https://booking-pbike.c9n.co/print/#j=" + ticket)
     expect(JSON.parse(cache.get("print:" + ticket)!)).toEqual(["tok-1", "tok-2"])
   })
+  test("printJob by all takes every printable row and skips cancelled ones", () => {
+    const { cache } = env(fakeSheet([online({ docNo: "" }), online({ code: "RZ5-ZZZ999", token: "tok-2", status: ST.cancelled })]))
+    const r = ctx.printJob({ by: "all" })
+    expect(r).toMatchObject({ ok: true, count: 1, skipped: 1 })
+    expect(JSON.parse(cache.get("print:" + r.url.split("#j=")[1])!)).toEqual(["tok-1"])
+  })
   test("printJob reports a bad range as a failure", () => {
     env(fakeSheet([online()]))
     expect(ctx.printJob({ by: "number", from: "PB-6912-0009", to: "PB-6912-0001" })).toMatchObject({ ok: false })
