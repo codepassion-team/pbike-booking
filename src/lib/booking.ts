@@ -36,7 +36,12 @@ export const OTHER_MODELS: Record<string, string[]> = {
   "Sagasonic Duke": [],
   "Sagasonic Baron": [],
   "Sagasonic SA-004Q": [],
-  "Sagasonic SA-002Q": []
+  "Sagasonic SA-002Q": [],
+  // colours from the product pages on aj-ev.com
+  "AJ EV NCV": ["เทา", "ขาว"],
+  "AJ EV GODDESS": ["ขาว", "เทา", "ดำ", "น้ำเงิน"],
+  "AJ EV BEATS": ["ขาวมุก", "แดง", "น้ำเงิน", "เงิน", "ดำ", "ฟ้า"],
+  "AJ EV TAURUS": ["เขียว", "แดง", "ขาว", "เทา"]
 }
 export const GIFT_LIMIT = 300
 // The 300-unit gift quota filled from booth bookings, so every RZ5 slip in by the deadline gets DECO's thank-you set instead.
