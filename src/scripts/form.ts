@@ -38,6 +38,7 @@ const current = () => (typed() ? undefined : models.find((m) => m.id === modelSe
 const plus = () => String(new FormData(form).get("konlaKanPlus") ?? "")
 // A listed model with colours gets chips; any other case types the colour.
 const hasChips = () => !!current()?.colors.length
+const typesColor = () => typed() || (!!current() && !hasChips()) || !!form.querySelector(`[data-unit] input[value="${OTHER}"]:checked`)
 
 // Hidden inputs are disabled too, so FormData and the submit guard only see what is on screen.
 function toggle(el: HTMLElement, on: boolean) {
@@ -48,18 +49,20 @@ function showPanels() {
   const n = qty()
   toggle($("[data-panel='listed']"), !typed())
   toggle($("[data-panel='typed-model']"), typed())
-  toggle($("[data-panel='typed-color']"), typed() || (!!current() && !hasChips()))
+  toggle($("[data-panel='typed-color']"), typesColor())
   for (const el of document.querySelectorAll<HTMLElement>("[data-unit]")) toggle(el, hasChips() && Number(el.dataset.unit) <= n)
 }
 
 // A chip per listed colour; the paint circle and English name only for RZ5's official colours, others are text only.
+// Other models' colour lists are not confirmed by the dealer, so they end with a chip that opens the typed colour.
 function fillColors(keep = "") {
+  const rz5 = current()?.id === RZ5
   const colors = current()?.colors ?? []
   for (const box of document.querySelectorAll<HTMLElement>("[data-unit] .swatches")) {
     const unit = Number((box.closest("[data-unit]") as HTMLElement).dataset.unit)
     box.replaceChildren(
-      ...colors.map((c) => {
-        const official = c in COLOR_NAMES ? COLOR_NAMES[c as keyof typeof COLOR_NAMES] : undefined
+      ...(rz5 || !colors.length ? colors : [...colors, OTHER]).map((c) => {
+        const official = rz5 && c in COLOR_NAMES ? COLOR_NAMES[c as keyof typeof COLOR_NAMES] : undefined
         const label = document.createElement("label")
         label.className = "swatch"
         const input = Object.assign(document.createElement("input"), { type: "radio", name: `color-${unit}`, value: c, checked: unit === 1 && c === keep })
@@ -68,7 +71,7 @@ function fillColors(keep = "") {
           const dot = document.createElement("i")
           dot.style.setProperty("--chip", official.hex)
           span.append(dot, Object.assign(document.createElement("b"), { textContent: official.en }), Object.assign(document.createElement("small"), { textContent: c }))
-        } else span.append(Object.assign(document.createElement("b"), { textContent: c }))
+        } else span.append(Object.assign(document.createElement("b"), { textContent: c === OTHER ? "สีอื่น (พิมพ์เอง)" : c }))
         label.append(input, span)
         return label
       })
@@ -136,7 +139,7 @@ function showTexts(t?: Texts) {
 function vehicle(d: FormData) {
   const s = (k: string) => String(d.get(k) ?? "").trim()
   const n = qty()
-  const chips = hasChips()
+  const chips = hasChips() && !typesColor()
   return {
     model: typed() ? s("otherModel") : (current()?.id ?? ""),
     chips,
@@ -175,7 +178,7 @@ form.addEventListener("change", (e) => {
   } else if (t.name === "modelId") {
     fillColors()
     showModel()
-  } else if (t.name === "qty") showPanels()
+  } else if (t.name === "qty" || t.name.startsWith("color-")) showPanels()
   else if (t.name === "konlaKanPlus") showQuote()
   if (t.type === "file") showFile(t)
   syncSubmit()

@@ -226,7 +226,7 @@ Corners are sharp but softened: 4px on segment buttons inside their track, 6px o
 The native `<select>` dressed as an input: Field background, hairline border, 6px corners, 12px 14px padding, our own chevron on the right (no native arrow). The last brand option is always "ยี่ห้อ/รุ่นอื่น (กรอกเอง)" and opens the typed model and colour inputs. A model's catalogue link sits under it as a Steel caption link.
 
 ### Text-only colour chips
-Colours the Sheet lists that are not RZ5's official three get the same tile with the Thai name in Bai Jamjuree 600 and no paint circle: no hex is invented.
+Colours the Sheet lists that are not RZ5's official three get the same tile with the Thai name in Bai Jamjuree 600 and no paint circle: no hex is invented. Every model except the RZ5 ends its chips with "สีอื่น (พิมพ์เอง)", which opens the typed colour field.
 
 ### Price box
 An Obsidian well (Hairline Strong border, 10px corners) under the subsidy question: list price, each deduction with a minus, then the estimated net in Bai Jamjuree 700 at 1.25rem above a hairline. Before the buyer chooses, only the list price shows. Its conditions sit under it in Steel 0.8rem. Hidden when the model has no price.
