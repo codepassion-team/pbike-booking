@@ -44,7 +44,7 @@ import Paper from "../components/Paper.astro"
       try {
         const b = await getDoc(token)
         if (!b.ok) return missing(b.message)
-        fillPaper(document, b)
+        fillPaper(document, b, b.texts)
         $<HTMLAnchorElement>("[data-back]").href = `/pay/#t=${token}`
         document.title = `ใบจอง ${docNumber(b)} · ${modelLabel(b.model)}` // the PDF's default file name
         $("#loading").hidden = true

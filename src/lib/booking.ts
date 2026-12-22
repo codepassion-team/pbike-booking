@@ -13,44 +13,34 @@ export const modelLabel = (m: string) => (m === RZ5 ? "DECO RZ5" : m)
 export const docNumber = (b: { docNo?: string; bookingCode?: string }) => b.docNo || b.bookingCode || "-"
 export const MAX_UNITS = 1 // confirmed: one unit per booking
 export const DEPOSIT = 1000
-// Suggestions for the "other model" field (customer can still type anything); colours only where the dealer listed them.
-export const OTHER_MODELS: Record<string, string[]> = {
-  "DECO S45 Standard": ["ขาว", "เขียว", "ดำ"],
-  "DECO S45 Plus": ["ขาว", "เขียว", "ดำ"],
-  "DECO DX30 Standard": ["ดำ", "ขาว", "แดง"],
-  "DECO DX30 Plus": ["ดำ", "ขาว", "แดง"],
-  "DECO Bello Standard": ["ฟ้า", "ขาว", "ดำ"],
-  "DECO Bello Plus": ["ฟ้า", "ขาว", "ดำ"],
-  "DECO Lanzo Standard": ["ขาว", "เทา", "ดำ", "เหลือง", "เขียว"],
-  "DECO Lanzo Plus": ["ขาว", "เทา", "ดำ", "เหลือง", "เขียว"],
-  "DECO Purra Standard": ["เขียว", "ขาว", "เทา", "น้ำตาลอ่อน", "ม่วง"],
-  "DECO Purra Plus": ["เขียว", "ขาว", "เทา", "น้ำตาลอ่อน", "ม่วง"],
-  "DECO Hannah": ["แดง", "ฟ้า", "ขาว", "ดำ", "เทา"],
-  "DECO Luciano": ["แดง", "ขาว", "เทา", "ดำ", "เขียว"],
-  "DECO G-5": ["ขาว", "เทา", "ดำ", "แดง"],
-  "DECO Susu": ["เขียว", "ฟ้า", "แดง"],
-  "DECO Double Ace": ["ขาว", "แดง", "น้ำเงิน", "เขียว"],
-  "DECO Super Ace": ["ขาว", "แดง", "น้ำเงิน", "เขียว"],
-  "Yadea GT80-P": ["เทา", "แดง", "ขาว"],
-  "Yadea GT80": ["ขาว", "เทาฟ้า", "แดง"],
-  "Yadea OSTA": ["ขาว", "เทา", "ดำ"],
-  "Yadea GS70": ["ขาว", "เทา", "ดำ"],
-  "Yadea RS20-P": ["ครีม", "ดำด้าน", "เทา", "ขาว"],
-  "EM Legend Vintage": ["ครีม", "แดง", "ดำ"],
-  "EM Legend Pro": ["ขาว", "เทา", "ดำ", "เขียว", "ส้ม", "ฟ้า", "ขาว-ดำ", "ดำ-เทา", "เทา-ขาว"],
-  "EM Milano": ["ดำ", "ขาว", "ขาว-ทอง", "ขาว-ม่วง", "ดำ-เขียว", "ดำ-แดง", "ขาว-ดำ"],
-  "EM Arena": ["ส้ม-เทา", "น้ำเงิน-ขาว", "แดง-ดำ"],
-  "EM Owen Long Range": ["ขาว", "ขาว-น้ำเงิน", "เขียว-ขาว"],
-  "Sagasonic Queen": [],
-  "Sagasonic Duke": ["ขาว", "เขียว", "เทา", "ส้ม"],
-  "Sagasonic Baron": ["ครีม", "ขาว", "ส้มแดง", "เทา", "เขียว"],
-  "Sagasonic SA-004Q": ["เทา", "ขาว", "แดง", "น้ำเงิน"],
-  "Sagasonic SA-002Q": ["ขาว", "น้ำตาลอ่อน", "เทา", "เขียว", "ดำ", "แดง"],
-  // colours from the product pages on aj-ev.com
-  "AJ EV NCV": ["เทา", "ขาว"],
-  "AJ EV GODDESS": ["ขาว", "เทา", "ดำ", "น้ำเงิน"],
-  "AJ EV BEATS": ["ขาวมุก", "แดง", "น้ำเงิน", "เงิน", "ดำ", "ฟ้า"],
-  "AJ EV TAURUS": ["เขียว", "แดง", "ขาว", "เทา"]
+// The government subsidy scheme as buyers read it. The stored answer stays ใช้ / ไม่ใช้ and the API field konlaKanPlus keeps its name.
+export const SCHEME = "มอเตอร์ไซค์ช่วยไทยพลัส"
+// A brand's logo on the booking document; a brand without a file prints its name as text. Add a logo = file in public/ + a line here.
+export const BRAND_LOGOS: Record<string, string> = { DECO: "/logo-deco.png" }
+export const brandOf = (b: { brand?: string; model: string }) => b.brand || (modelLabel(b.model).startsWith("DECO") ? "DECO" : "")
+
+export type Price = { price: number; subsidy: number; extra: number }
+// What a model costs this buyer: the deductions count only for a buyer who uses the subsidy. undefined = no price to show.
+export function forBuyer(m: { price?: number; subsidy?: number; extra?: number }, plus: string): Price | undefined {
+  if (m.price === undefined) return undefined
+  const use = plus === "ใช้"
+  return { price: m.price, subsidy: use ? (m.subsidy ?? 0) : 0, extra: use ? (m.extra ?? 0) : 0 }
+}
+const baht = (n: number) => n.toLocaleString("th-TH")
+// Rows of the price table. The net is derived here, never stored, and appears only when something is deducted.
+export function priceLines(p: Price): { label: string; baht: string; net?: true }[] {
+  const lines: { label: string; baht: string; net?: true }[] = [{ label: "ราคาปกติ", baht: baht(p.price) }]
+  if (p.subsidy) lines.push({ label: `เงินอุดหนุน${SCHEME}`, baht: "-" + baht(p.subsidy) })
+  if (p.extra) lines.push({ label: "ส่วนลดเพิ่ม", baht: "-" + baht(p.extra) })
+  if (p.subsidy || p.extra) lines.push({ label: "ราคาโดยประมาณ*", baht: baht(p.price - p.subsidy - p.extra), net: true })
+  return lines
+}
+// Every promotional number carries its condition.
+export function priceNote(brand: string, p: Price): string[] {
+  if (!p.subsidy && !p.extra) return []
+  const notes = [`*ใช้ได้เมื่อได้รับสิทธิ์${SCHEME}แล้วเท่านั้น เงื่อนไขอาจเปลี่ยนตามโครงการภาครัฐ`]
+  if (brand === "AJ EV") notes.push("โปรโมชั่น AJ EV 4 ม.ค. – 31 มี.ค. 2570")
+  return notes
 }
 export const GIFT_LIMIT = 300
 // The 300-unit gift quota filled from booth bookings, so every RZ5 slip in by the deadline gets DECO's thank-you set instead.

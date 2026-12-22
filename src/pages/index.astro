@@ -4,7 +4,7 @@ import Icon from "../components/Icon.astro"
 import Brand from "../components/Brand.astro"
 import Steps from "../components/Steps.astro"
 import Footer from "../components/Footer.astro"
-import { COLORS, COLOR_NAMES, MAX_UNITS, RZ5 } from "../lib/booking"
+import { MAX_UNITS, RZ5, SCHEME } from "../lib/booking"
 
 const units = Array.from({ length: MAX_UNITS }, (_, i) => i + 1)
 ---
@@ -79,47 +79,38 @@ const units = Array.from({ length: MAX_UNITS }, (_, i) => i + 1)
         ) : (
           <input type="hidden" name="qty" value="1" />
         )}
-        <div class="field" role="radiogroup" aria-labelledby="model-label">
-          <span class="label" id="model-label">รุ่นรถ</span>
-          <div class="seg">
-            <label><input type="radio" name="model" value={RZ5} checked /><span>DECO RZ5</span></label>
-            <label><input type="radio" name="model" value="other" /><span>รุ่นอื่น (กรอกเอง)</span></label>
-          </div>
+        <label class="field">
+          <span class="label">ยี่ห้อ</span>
+          <select name="brand">
+            <option value="DECO">DECO</option>
+            <option value="__other__">ยี่ห้อ/รุ่นอื่น (กรอกเอง)</option>
+          </select>
+        </label>
+        <div class="field" data-panel="listed">
+          <label class="label" for="model-select">รุ่น</label>
+          <select id="model-select" name="modelId">
+            <option value={RZ5}>RZ5</option>
+          </select>
+          <small data-model-link hidden><a target="_blank" rel="noopener noreferrer">ดูแคตตาล็อกรุ่นนี้</a></small>
         </div>
-        <div class="other" data-model-panel="other" hidden>
+        <small class="catalogue-note" data-catalogue-note role="status">กำลังโหลดรายชื่อรุ่น…</small>
+        <div class="other" data-panel="typed-model" hidden>
           <label class="field">
             <span class="label">ชื่อรุ่น</span>
-            <div class="combo">
-              <input name="otherModel" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="model-list" maxlength="60" autocomplete="off" placeholder="เลือกจากรายการ หรือพิมพ์ชื่อรุ่น" disabled />
-              <ul class="combo__list" id="model-list" role="listbox" hidden></ul>
-            </div>
-          </label>
-          <label class="field">
-            <span class="label">สีที่ต้องการ</span>
-            <div class="combo">
-              <input name="otherColor" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="color-list" maxlength="40" autocomplete="off" placeholder="เลือกจากรายการ หรือพิมพ์สี" disabled />
-              <ul class="combo__list" id="color-list" role="listbox" hidden></ul>
-            </div>
+            <input name="otherModel" maxlength="60" autocomplete="off" placeholder="พิมพ์ชื่อยี่ห้อและรุ่น" disabled />
           </label>
           <small>ของแถมและราคาเป็นไปตามโปรโมชั่นของรุ่นนั้น</small>
         </div>
         {units.map((n) => (
-          <div class="field" data-model-panel={RZ5} data-unit={n} hidden={n > 1} role="radiogroup" aria-labelledby={`color-label-${n}`}>
+          <div class="field" data-unit={n} hidden={n > 1} role="radiogroup" aria-labelledby={`color-label-${n}`}>
             <span class="label" id={`color-label-${n}`}>สีรถ{MAX_UNITS > 1 && <span class="unit-no"> คันที่ {n}</span>}</span>
-            <div class="swatches">
-              {COLORS.map((c) => (
-                <label class="swatch">
-                  <input type="radio" name={`color-${n}`} value={c} disabled={n > 1} />
-                  <span>
-                    <i style={`--chip:${COLOR_NAMES[c].hex}`}></i>
-                    <b>{COLOR_NAMES[c].en}</b>
-                    <small>{c}</small>
-                  </span>
-                </label>
-              ))}
-            </div>
+            <div class="swatches"></div>
           </div>
         ))}
+        <label class="field" data-panel="typed-color" hidden>
+          <span class="label">สีที่ต้องการ</span>
+          <input name="otherColor" maxlength="40" autocomplete="off" placeholder="พิมพ์สีที่ต้องการ" disabled />
+        </label>
         <div class="field" role="radiogroup" aria-labelledby="purchase-label">
           <span class="label" id="purchase-label">การชำระเงิน</span>
           <div class="seg">
@@ -128,17 +119,25 @@ const units = Array.from({ length: MAX_UNITS }, (_, i) => i + 1)
           </div>
         </div>
         <div class="field" role="radiogroup" aria-labelledby="plus-label">
-          <span class="label" id="plus-label">ใช้สิทธิ์ “คนละคัน Plus” (ส่วนลด 17,000 บาท)</span>
+          <span class="label" id="plus-label">ใช้สิทธิ์ “{SCHEME}”</span>
           <div class="seg">
             <label><input type="radio" name="konlaKanPlus" value="ใช้" /><span>ใช้สิทธิ์</span></label>
             <label><input type="radio" name="konlaKanPlus" value="ไม่ใช้" /><span>ไม่ใช้สิทธิ์</span></label>
           </div>
-          <small>*ราคา 46,900 บาท เฉพาะผู้ได้รับสิทธิ์ เมื่อโครงการเปิด ต้องลงทะเบียนตามหลักเกณฑ์ภาครัฐให้สำเร็จ และนำสิทธิ์มาแจ้งทางร้าน</small>
+          <small>*ราคาและส่วนลดเฉพาะผู้ได้รับสิทธิ์ เมื่อโครงการเปิด ต้องลงทะเบียนตามหลักเกณฑ์ภาครัฐให้สำเร็จ และนำสิทธิ์มาแจ้งทางร้าน</small>
         </div>
+        <section class="quote" data-quote aria-label="ราคา" hidden>
+          <table><tbody data-quote-rows></tbody></table>
+          <p class="quote__note" data-quote-notes></p>
+        </section>
+        <p class="gift" data-gift hidden><b>ของแถม</b><span data-gift-text></span></p>
       </fieldset>
 
+      <section class="prep" data-text="docs" hidden><h2>เอกสารที่ต้องเตรียม</h2><p></p></section>
+      <section class="prep" data-text="steps" hidden><h2>ขั้นตอนการใช้สิทธิ์</h2><p></p></section>
+
       <div class="consent">
-        <label class="check"><input type="checkbox" name="acceptTerms" required /><span>ยอมรับเงื่อนไข: ค่าจอง 1,000 บาทหักคืนตอนรับรถ, กำหนดส่งมอบเป็นไปตามแผนของบริษัทฯ, ราคาพิเศษขึ้นกับสิทธิ์คนละคัน Plus และเงื่อนไขเป็นไปตามที่บริษัทฯ กำหนด</span></label>
+        <label class="check"><input type="checkbox" name="acceptTerms" required /><span>ยอมรับเงื่อนไข: ค่าจอง 1,000 บาทหักคืนตอนรับรถ, กำหนดส่งมอบเป็นไปตามแผนของบริษัทฯ, ราคาพิเศษขึ้นกับสิทธิ์{SCHEME} และเงื่อนไขเป็นไปตามที่บริษัทฯ กำหนด</span></label>
         <label class="check"><input type="checkbox" name="acceptPdpa" required /><span>ยินยอมให้ บริษัท พี-ไบค์ จำกัด เก็บชื่อ เบอร์ อีเมล เลขและรูปบัตรประชาชน เพื่อยืนยันการจองและทำสัญญาซื้อขายเท่านั้น</span></label>
       </div>
 

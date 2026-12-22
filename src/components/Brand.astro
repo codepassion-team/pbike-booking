@@ -1,4 +1,5 @@
 ---
+import { SCHEME } from "../lib/booking"
 // Compact brand bar shared by every page; the promo lines only on the booking page.
 interface Props {
   promo?: boolean
@@ -22,7 +23,7 @@ const perks = ["ฟรีดาวน์ ไม่ต้องค้ำ*", "ด�
     promo && (
       <>
         <p class="price">ราคาพิเศษ <b>46,900</b> บาท*</p>
-        <p class="price__note"><span class="nw">ราคาเปิดตัว <s>63,900</s> บาท</span> · <span class="nw">ได้รับสิทธิ์คนละคัน Plus 17,000 บาท*</span> · <span class="nw">โปรโมชั่นเดียวกับ Motor Expo 2026</span></p>
+        <p class="price__note"><span class="nw">ราคาเปิดตัว <s>63,900</s> บาท</span> · <span class="nw">ได้รับสิทธิ์{SCHEME} 17,000 บาท*</span> · <span class="nw">โปรโมชั่นเดียวกับ Motor Expo 2026</span></p>
         <ul class="perks">{perks.map((p) => <li>{p}</li>)}</ul>
         <p class="perks__note">*เป็นไปตามเงื่อนไขภาครัฐและบริษัทไฟแนนซ์</p>
       </>

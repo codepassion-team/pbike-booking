@@ -1,4 +1,4 @@
-import { DRAFT_KEY, NotReadyError, book, getBooking, type Booking, type Draft } from "./api"
+import { DRAFT_KEY, NotReadyError, book, getBooking, getStatus, type Booking, type Draft } from "./api"
 import { $, docUrl, resetTurnstile, showFile, toJpeg } from "./ui"
 import { DEPOSIT, RZ5, THANKS_GIFTS, THANKS_UNTIL, modelLabel } from "../lib/booking"
 
@@ -84,6 +84,24 @@ function renderDraft(d: Draft) {
   form.hidden = false
   const amount = d.qty * DEPOSIT
   $("[data-amount]").textContent = amount.toLocaleString("th-TH")
+  void warnIfClosed(d)
+}
+
+const key = (s: string) => s.toLowerCase().replace(/\s+/g, "")
+const CLOSED_MODEL = "รุ่นนี้ปิดรับจองแล้ว หากโอนเงินแล้ว กรุณาติดต่อ 063-832-3868 พร้อมสลิป"
+// The QR shows at once; if the model closed while the buyer was on step 1, say so before they pay. The server check is the final one,
+// so any failure here is ignored.
+async function warnIfClosed(d: Draft) {
+  try {
+    const m = (await getStatus()).models?.find((m) => [m.id, `${m.brand} ${m.model}`].some((n) => key(n) === key(d.model)))
+    if (m && !m.open) {
+      $("#booking").hidden = true
+      missing(CLOSED_MODEL)
+      $("#missing h1").textContent = "รุ่นนี้ปิดรับจองแล้ว"
+    }
+  } catch {
+    // keep the form
+  }
 }
 
 async function load() {

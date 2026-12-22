@@ -46,7 +46,7 @@ import Paper from "../components/Paper.astro"
   <template id="paper-tpl"><Paper /></template>
   <script>
     import { getPrintJob } from "../scripts/api"
-    import type { PrintDoc } from "../scripts/api"
+    import type { PrintDoc, Texts } from "../scripts/api"
     import { date, fillPaper } from "../scripts/paper"
     import { $ } from "../scripts/ui"
     import { docNumber, modelLabel } from "../lib/booking"
@@ -67,7 +67,7 @@ import Paper from "../components/Paper.astro"
       td.className = cls
     }
 
-    function render(data: PrintDoc[]) {
+    function render(data: PrintDoc[], texts?: Texts) {
       const tpl = $<HTMLTemplateElement>("#paper-tpl")
       const rows = document.createDocumentFragment()
       const papers = document.createDocumentFragment()
@@ -85,7 +85,7 @@ import Paper from "../components/Paper.astro"
         const item = papers.appendChild(document.createElement("div"))
         item.className = "pp-item"
         item.appendChild(tpl.content.cloneNode(true))
-        fillPaper(item, b)
+        fillPaper(item, b, texts)
       })
       $("#rows").append(rows)
       $("#papers").append(papers)
@@ -99,7 +99,7 @@ import Paper from "../components/Paper.astro"
         const r = await getPrintJob(ticket)
         if (!r.ok) return missing(r.message)
         if (!r.data.length) return missing("ใบจองในชุดนี้พิมพ์ไม่ได้แล้ว (ถูกยกเลิกหรือสลิปไม่ผ่าน)")
-        render(r.data)
+        render(r.data, r.texts)
         $("#loading").hidden = true
         job.hidden = false
         // The logos and fonts must be in before print(), or the first pages come out without them.

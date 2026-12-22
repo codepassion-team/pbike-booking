@@ -21,7 +21,10 @@ Replace booking by chat (customer sends slip and details in Facebook/LINE chat, 
 - Deposit 1,000 THB per unit, deducted at delivery. One unit per booking (confirmed); more than one model may come later (unconfirmed).
 - Two steps: details (browser only) then pay (QR + slip), one POST creates the row as รอตรวจสลิป. Customers return by private link or booking code + phone.
 - First 300 units get a 4,000 THB gift, queued by slip time (unpaid, rejected and cancelled bookings hold no place). The count is shown live.
-- Price 46,900 THB applies only with the government "คนละคัน Plus" 17,000 THB subsidy (launch price 63,900 THB).
+- Price 46,900 THB applies only with the government "มอเตอร์ไซค์ช่วยไทยพลัส" subsidy (17,000 THB; launch price 63,900 THB). The scheme was called "คนละคัน Plus" before; the stored answer ใช้/ไม่ใช้ and the column header K keep the old name.
+- Brands and models live in the Sheet (tab รุ่นรถ), not in code. Brands today: DECO, Yadea, EM, Sagasonic, AJ EV. Same seller, bank QR and 1,000 THB deposit for every brand; only the RZ5 has the 300-unit gift queue.
+- AJ EV promotion 4 Jan - 31 Mar 2570 (dealer's price picture), price after the subsidy and the extra discount: NCV 139,990 - 17,000 - 10,000 = 112,990; GODDESS 69,990 - 17,000 - 10,000 = 42,990; BEATS 59,990 - 17,000 - 5,000 = 37,990; TAURUS 44,990 - 17,000 = 27,990. These are "ราคาโดยประมาณ*": valid only once the subsidy right is granted, terms may change with the government scheme. The extra discount applies only to buyers who choose the subsidy (dealer still to confirm). Prices do not expire by themselves after 31 Mar 2570: staff close or edit the rows.
+- Price and gift are frozen on the booking row at booking time; the document never changes when staff edit the tab later.
 - Delivery date follows the company's production plan (assembled in Thailand, tied to the government scheme).
 - Staff work the Sheet: status `รอตรวจสลิป / ยืนยันแล้ว / สลิปไม่ผ่าน / ยกเลิก`.
 

@@ -29,9 +29,44 @@ var COL = {
   bookedAt: 1, code: 2, status: 3, name: 4, phone: 5, email: 6, nationalId: 7, qty: 8, color: 9, purchase: 10, plus: 11,
   amount: 12, slipAt: 14, slip: 15, emailedAt: 17, requestId: 18, token: 19,
   model: 22, // V, after the T/U queue formulas; added later, so blank = RZ5
-  docNo: 23 // W running document number; X is the link formula
+  docNo: 23, // W running document number; X is the link formula
+  price: 25, subsidy: 26, extra: 27, gift: 28 // Y..AB what this buyer was quoted, frozen at booking; blank = old row
 };
-var READ_WIDTH = COL.docNo;
+var READ_WIDTH = COL.gift;
+var SNAP_HEADERS = ["ราคาปกติ", "เงินอุดหนุน", "ส่วนลดเพิ่ม", "ของแถม"];
+
+// Staff-edited tabs. Columns are found by header name, so inserting one never shifts a price.
+var CAT_SHEET = "รุ่นรถ";
+var TEXT_SHEET = "ข้อความ";
+var CAT_HEADERS = ["ยี่ห้อ", "รุ่น", "สี", "ราคาปกติ", "เงินอุดหนุน", "ส่วนลดเพิ่ม", "ของแถม", "ลิงก์แคตตาล็อก", "เปิด/ปิดขาย"];
+var TEXT_HEADERS = ["หัวข้อ", "ข้อความ"];
+var TEXT_TITLES = { docs: "เอกสารที่ต้องเตรียม", steps: "ขั้นตอนการใช้สิทธิ์" };
+var RZ5_LABEL = "DECO RZ5";
+var CLOSED_MODEL = "รุ่นนี้ปิดรับจองแล้ว หากโอนเงินแล้ว กรุณาติดต่อ 063-832-3868 พร้อมสลิป";
+// First-run content of the รุ่นรถ tab: [brand, model, colours, price, subsidy, extra, catalogue link]. Prices of other models are unknown: blank.
+var SEED = [
+  ["DECO", "RZ5", COLORS.join(", "), 63900, 17000, ""]
+].concat(
+  [
+    ["S45", "ขาว, เขียว, ดำ"],
+    ["DX30", "ดำ, ขาว, แดง"],
+    ["Bello", "ฟ้า, ขาว, ดำ"],
+    ["Lanzo", "ขาว, เทา, ดำ, เหลือง, เขียว"],
+    ["Purra", "เขียว, ขาว, เทา, น้ำตาลอ่อน, ม่วง"]
+  ].reduce(function (a, m) {
+    return a.concat([["DECO", m[0] + " Standard", m[1]], ["DECO", m[0] + " Plus", m[1]]]);
+  }, []),
+  [
+    ["DECO", "Hannah", "แดง, ฟ้า, ขาว, ดำ, เทา"], ["DECO", "Luciano", "แดง, ขาว, เทา, ดำ, เขียว"], ["DECO", "G-5", "ขาว, เทา, ดำ, แดง"], ["DECO", "Susu", "เขียว, ฟ้า, แดง"],
+    ["DECO", "Double Ace", "ขาว, แดง, น้ำเงิน, เขียว"], ["DECO", "Super Ace", "ขาว, แดง, น้ำเงิน, เขียว"],
+    ["Yadea", "GT80-P", "เทา, แดง, ขาว"], ["Yadea", "GT80", "ขาว, เทาฟ้า, แดง"], ["Yadea", "OSTA", "ขาว, เทา, ดำ"], ["Yadea", "GS70", "ขาว, เทา, ดำ"], ["Yadea", "RS20-P", "ครีม, ดำด้าน, เทา, ขาว"],
+    ["EM", "Legend Vintage", "ครีม, แดง, ดำ"], ["EM", "Legend Pro", "ขาว, เทา, ดำ, เขียว, ส้ม, ฟ้า, ขาว-ดำ, ดำ-เทา, เทา-ขาว"], ["EM", "Milano", "ดำ, ขาว, ขาว-ทอง, ขาว-ม่วง, ดำ-เขียว, ดำ-แดง, ขาว-ดำ"], ["EM", "Arena", "ส้ม-เทา, น้ำเงิน-ขาว, แดง-ดำ"], ["EM", "Owen Long Range", "ขาว, ขาว-น้ำเงิน, เขียว-ขาว"],
+    ["Sagasonic", "Queen"], ["Sagasonic", "Duke", "ขาว, เขียว, เทา, ส้ม"], ["Sagasonic", "Baron", "ครีม, ขาว, ส้มแดง, เทา, เขียว"], ["Sagasonic", "SA-004Q", "เทา, ขาว, แดง, น้ำเงิน"], ["Sagasonic", "SA-002Q", "ขาว, น้ำตาลอ่อน, เทา, เขียว, ดำ, แดง"],
+    // AJ EV promotion 4 Jan - 31 Mar 2570, from the dealer's price picture; colours from aj-ev.com product pages
+    ["AJ EV", "NCV", "เทา, ขาว", 139990, 17000, 10000, "https://www.aj-ev.com/ncv.php"], ["AJ EV", "GODDESS", "ขาว, เทา, ดำ, น้ำเงิน", 69990, 17000, 10000, "https://www.aj-ev.com/goddess.php"],
+    ["AJ EV", "BEATS", "ขาวมุก, แดง, น้ำเงิน, เงิน, ดำ, ฟ้า", 59990, 17000, 5000, "https://www.aj-ev.com/beats.php"], ["AJ EV", "TAURUS", "เขียว, แดง, ขาว, เทา", 44990, 17000, "", "https://www.aj-ev.com/taurus.php"]
+  ]
+);
 
 // ---------- pure logic (unit-tested in Code.test.ts) ----------
 
@@ -72,12 +107,10 @@ function validateBooking_(b) {
   if (!nationalIdOk_(nationalId)) return fail_("invalid-input", "เลขบัตรประชาชนไม่ถูกต้อง");
   if (!(qty >= 1 && qty <= MAX_UNITS && Math.floor(qty) === qty)) return fail_("invalid-input", "จำนวนคันไม่ถูกต้อง");
   if (model.length > 60) return fail_("invalid-input", "ชื่อรุ่นยาวเกินไป");
-  var colorOk = model === RZ5
-    ? function (c) { return COLORS.indexOf(c) !== -1; }
-    : function (c) { return c.length >= 1 && c.length <= 40; };
-  if (colors.length !== qty || !colors.every(colorOk)) return fail_("invalid-input", model === RZ5 ? "กรุณาเลือกสีรถ" : "กรุณากรอกสีที่ต้องการ");
+  // Which colours a model offers is pickModel_'s job: it needs the catalogue.
+  if (colors.length !== qty || !colors.every(function (c) { return c.length >= 1 && c.length <= 40; })) return fail_("invalid-input", "กรุณาเลือกสีรถ");
   if (["ซื้อสด", "ผ่อน"].indexOf(purchase) === -1) return fail_("invalid-input", "กรุณาเลือกซื้อสดหรือผ่อน");
-  if (["ใช้", "ไม่ใช้"].indexOf(plus) === -1) return fail_("invalid-input", "กรุณาเลือกว่าจะใช้สิทธิ์คนละคัน Plus หรือไม่");
+  if (["ใช้", "ไม่ใช้"].indexOf(plus) === -1) return fail_("invalid-input", "กรุณาเลือกว่าจะใช้สิทธิ์มอเตอร์ไซค์ช่วยไทยพลัสหรือไม่");
   if (b.acceptTerms !== true || b.acceptPdpa !== true) return fail_("invalid-input", "กรุณายอมรับเงื่อนไขและการเก็บข้อมูล");
   var idCard = parseImage_(b.idCard);
   if (!idCard) return fail_("invalid-input", "กรุณาแนบรูปบัตรประชาชน (ไฟล์รูป ไม่เกิน 5MB)");
@@ -167,7 +200,7 @@ function publicView_(rows, row) {
 }
 
 // Everything the booking document shows. Token holders only, and only once the slip is in.
-function docView_(rows, row) {
+function docView_(rows, row, cat) {
   var v = publicView_(rows, row);
   var id = str_(row.nationalId).replace(/\D/g, ""); // staff type ids with dashes
   v.docNo = str_(row.docNo);
@@ -180,7 +213,128 @@ function docView_(rows, row) {
   v.konlaKanPlus = row.plus;
   v.bookedAt = row.bookedAt;
   v.slipAt = row.slipAt;
+  v.brand = brandOf_(cat, row.model);
+  var p = priceOf_(row.price, row.subsidy, row.extra); // an old row, or a garbage cell, shows no price
+  if (p) { v.price = p.price; v.subsidy = p.subsidy; v.extra = p.extra; }
+  v.gift = str_(row.gift);
   return v;
+}
+
+// ---- model catalogue ----
+
+// "63,900", "63,900 บาท", -17000 -> 63900 / 17000 (deductions are typed either way); anything else null.
+function money_(v) {
+  if (typeof v === "number") return isFinite(v) ? Math.abs(v) : null;
+  var s = str_(v).replace(/,/g, "").replace(/\s*บาท$/, "");
+  return /^-?\d+(\.\d+)?$/.test(s) ? Math.abs(Number(s)) : null;
+}
+
+// {price, subsidy, extra}, or null when there is no trustworthy price: never a wrong net. Blank deduction = 0.
+function priceOf_(price, subsidy, extra) {
+  var p = money_(price);
+  var s = str_(subsidy) === "" ? 0 : money_(subsidy);
+  var x = str_(extra) === "" ? 0 : money_(extra);
+  if (p === null || p <= 0 || s === null || x === null || p - s - x <= 0) return null;
+  return { price: p, subsidy: s, extra: x };
+}
+
+function norm_(s) {
+  return str_(s).toLowerCase().replace(/\s+/g, "");
+}
+
+function labelOf_(brand, model) {
+  return model.toLowerCase().replace(/\s+/g, " ").indexOf(brand.toLowerCase() + " ") === 0 ? model : brand + " " + model;
+}
+
+// Only an https link leaves the server; the page renders it as a plain anchor.
+function linkOf_(v) {
+  var s = str_(v);
+  return s.length <= 2000 && /^https:\/\/[^\s"'<>]+$/.test(s) ? s : "";
+}
+
+// Sheet values (header row first) -> { models, brands }, or null when a header is missing.
+function parseCatalogue_(values) {
+  var head = ((values && values[0]) || []).map(str_);
+  var at = CAT_HEADERS.map(function (h) { return head.indexOf(h); });
+  if (at.some(function (i) { return i < 0; })) return null;
+  var models = [];
+  var brands = [];
+  var seen = {};
+  for (var i = 1; i < values.length; i++) {
+    var cell = function (k) { return values[i][at[k]]; };
+    var brand = str_(cell(0));
+    var model = str_(cell(1));
+    if (!brand || !model) continue;
+    var label = labelOf_(brand, model);
+    if (label.length > 60) continue; // validateBooking_ would refuse this id after the buyer has paid: never offer it
+    var m = {
+      id: norm_(label) === norm_(RZ5_LABEL) ? RZ5 : label, brand: brand, model: model,
+      colors: str_(cell(2)).split(/[,\r\n]+/).map(str_).filter(function (c) { return c && c.length <= 40; }),
+      gift: str_(cell(6)), link: linkOf_(cell(7)), open: str_(cell(8)).indexOf("ปิด") !== 0
+    };
+    var p = priceOf_(cell(3), cell(4), cell(5));
+    if (p) { m.price = p.price; m.subsidy = p.subsidy; m.extra = p.extra; }
+    if (brands.indexOf(brand) === -1) brands.push(brand);
+    var key = norm_(m.id);
+    if (!(key in seen)) { seen[key] = models.length; models.push(m); }
+    else if (!models[seen[key]].open && m.open) models[seen[key]] = m;
+  }
+  return { models: models, brands: brands };
+}
+
+// By id or label, ignoring case and spaces.
+function findModel_(cat, name) {
+  if (!cat) return null;
+  var n = norm_(name);
+  for (var i = 0; i < cat.models.length; i++) {
+    var m = cat.models[i];
+    if (n === norm_(m.id) || n === norm_(labelOf_(m.brand, m.model))) return m;
+  }
+  return null;
+}
+
+// The brand is the longest tab brand that prefixes the stored model: old, closed and deleted models keep theirs.
+function brandOf_(cat, model) {
+  if (!cat) return "";
+  var v = (str_(model) === RZ5 ? RZ5_LABEL : str_(model)).toLowerCase();
+  var best = "";
+  cat.brands.forEach(function (b) {
+    if (v.indexOf(b.toLowerCase() + " ") === 0 && b.length > best.length) best = b;
+  });
+  return best;
+}
+
+// What model m costs this buyer: the deductions apply only to one who uses the subsidy. null = no price.
+function quote_(m, plus) {
+  if (m.price === undefined) return null;
+  var use = plus === "ใช้";
+  return { price: m.price, subsidy: use ? m.subsidy : 0, extra: use ? m.extra : 0 };
+}
+
+// Y..AB values to freeze on a row for model m.
+function snapOf_(m, plus) {
+  var q = quote_(m, plus);
+  return { price: q ? q.price : "", subsidy: q ? q.subsidy : "", extra: q ? q.extra : "", gift: m.gift };
+}
+
+// Which model a booking is for, and what to freeze on its row. input: { model, colors, konlaKanPlus }.
+function pickModel_(cat, input) {
+  var m = findModel_(cat, input.model);
+  if (m && !m.open) return fail_("model-closed", CLOSED_MODEL);
+  var id = m ? m.id : (norm_(input.model) === norm_(RZ5) || norm_(input.model) === norm_(RZ5_LABEL) ? RZ5 : input.model);
+  // No colour check, RZ5 included: by now the buyer has paid and /pay/ has no colour control. Colours are kept as typed
+  // (typed models, old drafts, renamed tab colours); staff verify each row.
+  return { ok: true, model: id, snap: m ? snapOf_(m, input.konlaKanPlus) : { price: "", subsidy: "", extra: "", gift: "" } };
+}
+
+function parseTexts_(values) {
+  var out = { docs: "", steps: "" };
+  (values || []).forEach(function (r) {
+    var t = str_(r[0]);
+    if (t === TEXT_TITLES.docs) out.docs = str_(r[1]);
+    else if (t === TEXT_TITLES.steps) out.steps = str_(r[1]);
+  });
+  return out;
 }
 
 // Only booked-online rows (they always have a requestId) get the email: staff-typed rows get a token from the menu but no mail.
@@ -221,8 +375,8 @@ function nextDocNo_(used, now) {
 }
 
 // What "ออกเลขที่ใบจอง" does. rows come from readRows_. Changes: [{ row, docNo, token ("" = keep), mute }].
-// mute = write NO_MAIL first, so an older deployed version never emails a staff-typed customer.
-function issuePlan_(rows, lastNo, now, newToken) {
+// mute = write NO_MAIL first, so an older deployed version never emails a staff-typed customer. snap = Y..AB to write on that row.
+function issuePlan_(rows, lastNo, now, newToken, cat) {
   var used = rows.map(function (r) { return r.docNo; }).concat([lastNo]);
   var changes = [];
   var skipped = 0;
@@ -234,6 +388,9 @@ function issuePlan_(rows, lastNo, now, newToken) {
     var c = { row: r.row, docNo: r.docNo, token: "", mute: false };
     if (!r.docNo) { c.docNo = nextDocNo_(used, now); used.push(c.docNo); last = c.docNo; }
     if (!r.token) { c.token = newToken(); c.mute = !r.emailedAt; }
+    // A typed row with no price of its own is quoted today's tab price for its plan; hand-typed Y..AB always wins.
+    var m = !r.requestId && !str_(r.price) && !str_(r.subsidy) && !str_(r.extra) && !str_(r.gift) && ["ใช้", "ไม่ใช้"].indexOf(r.plus) !== -1 ? findModel_(cat, r.model) : null;
+    if (m) c.snap = snapOf_(m, r.plus);
     changes.push(c);
   });
   return { changes: changes, skipped: skipped, last: last };
@@ -318,8 +475,10 @@ function getSheet_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName(SHEET_NAME);
   if (!sheet) return setup_(ss.insertSheet(SHEET_NAME));
+  if (prop_("CATALOGUE")) return sheet; // set last by setupCatalogue_: every later request costs one property read
   if (sheet.getRange(1, COL.model).getValue() !== "รุ่น") setupModel_(sheet); // sheets made before the model column
   if (!prop_("DOC_COLUMNS")) setupDoc_(sheet);
+  setupCatalogue_(sheet);
   return sheet;
 }
 
@@ -334,7 +493,53 @@ function setup_(sheet) {
   sheet.hideColumns(COL.requestId, 2);
   setupModel_(sheet);
   setupDoc_(sheet);
+  setupCatalogue_(sheet);
   return sheet;
+}
+
+// Y..AB (inserted after X, so staff notes move right) and the two staff-edited tabs. A tab is seeded only when it is
+// missing or empty: staff edits are never overwritten. A tab staff delete later is not recreated (delete property CATALOGUE to get it back).
+function setupCatalogue_(sheet) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    if (prop_("CATALOGUE")) return; // another request finished while we waited
+    if (sheet.getMaxColumns() < COL.price || sheet.getRange(1, COL.price).getValue() !== SNAP_HEADERS[0]) {
+      sheet.insertColumnsAfter(COL.docNo + 1, 4);
+      sheet.getRange(1, COL.price, 1, 4).setValues([SNAP_HEADERS]).setFontWeight("bold");
+    }
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var rows = SEED.map(function (r) { return [r[0], r[1], r[2] || "", r[3] || "", r[4] || "", r[5] || "", "", r[6] || "", "เปิด"]; });
+    var cat = seedTab_(ss, CAT_SHEET, CAT_HEADERS, rows);
+    if (cat) {
+      cat.getRange("I2:I").setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(["เปิด", "ปิด"], true).build());
+      cat.getRange("G2:G").setDataValidation(capRule_("G2", 200, 6));
+    }
+    var text = seedTab_(ss, TEXT_SHEET, TEXT_HEADERS, [[TEXT_TITLES.docs, ""], [TEXT_TITLES.steps, ""]]);
+    if (text) text.getRange("B2:B3").setDataValidation(capRule_("B2", 600, 12));
+    SpreadsheetApp.flush();
+    PropertiesService.getScriptProperties().setProperty("CATALOGUE", "1");
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Creates the tab at the end when missing and writes header + rows when it is missing or empty. Returns the tab when it was seeded.
+function seedTab_(ss, name, header, rows) {
+  var tab = ss.getSheetByName(name);
+  if (tab && tab.getLastRow() > 0) return null;
+  if (!tab) tab = ss.insertSheet(name, ss.getNumSheets());
+  tab.getRange(1, 1, rows.length + 1, header.length).setValues([header].concat(rows));
+  tab.getRange(1, 1, 1, header.length).setFontWeight("bold");
+  tab.setFrozenRows(1);
+  return tab;
+}
+
+// Typing past the cap is refused; pasted text can still exceed it and may spill to page 2.
+function capRule_(cell, chars, lines) {
+  return SpreadsheetApp.newDataValidation()
+    .requireFormulaSatisfied("=AND(LEN(" + cell + ")<=" + chars + ",LEN(" + cell + ")-LEN(SUBSTITUTE(" + cell + ",CHAR(10),\"\"))<" + lines + ")")
+    .setAllowInvalid(false).setHelpText("ไม่เกิน " + chars + " ตัวอักษร " + lines + " บรรทัด (ใบจองพิมพ์ได้ 1 หน้า A4)").build();
 }
 
 // Columns W (running number) and X (link formula). Inserted, never overwritten: staff notes in W/X move right.
@@ -390,9 +595,29 @@ function readRows_(sheet) {
       email: str_(c("email")), nationalId: str_(c("nationalId")), qty: c("qty"), color: String(c("color")),
       purchase: String(c("purchase")), plus: String(c("plus")), amount: c("amount"), bookedAt: c("bookedAt"),
       slipAt: c("slipAt") || "", emailedAt: c("emailedAt") || "", requestId: String(c("requestId")), token: String(c("token")),
-      model: str_(c("model")) || RZ5, docNo: str_(c("docNo"))
+      model: str_(c("model")) || RZ5, docNo: str_(c("docNo")),
+      price: c("price"), subsidy: c("subsidy"), extra: c("extra"), gift: str_(c("gift"))
     };
   });
+}
+
+// null = catalogue unavailable (tab missing, a header gone, any error): the form then falls back to typed models, never an error.
+function readCatalogue_() {
+  try {
+    var tab = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CAT_SHEET);
+    return tab ? parseCatalogue_(tab.getDataRange().getValues()) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function readTexts_() {
+  try {
+    var tab = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TEXT_SHEET);
+    return parseTexts_(tab ? tab.getDataRange().getValues() : []);
+  } catch (e) {
+    return parseTexts_([]);
+  }
 }
 
 function folder_() {
@@ -430,7 +655,7 @@ function newToken_() {
   return Utilities.getUuid().replace(/-/g, "") + Utilities.getUuid().replace(/-/g, "").slice(0, 8);
 }
 
-// GET              -> { open, giftLeft }
+// GET              -> { open, giftLeft, models, texts }
 // GET ?t=token     -> the customer's booking (from the private link)
 // GET ?t=token&doc -> the booking document, once the slip is in
 // GET ?code&phone  -> the same as ?t, for a customer who lost the link
@@ -447,7 +672,9 @@ function doGet(e) {
       var d = findRow_(rows, "token", p.t);
       if (!d) return json_(fail_("not-found", "ไม่พบการจอง"));
       if (!holdsQueue_(d)) return json_(fail_("not-paid", "ดาวน์โหลดเอกสารได้หลังแนบสลิปการโอน"));
-      return json_(docView_(rows, d));
+      var doc = docView_(rows, d, readCatalogue_());
+      doc.texts = readTexts_();
+      return json_(doc);
     }
     if (p.t || p.code) {
       var row = p.t ? findRow_(rows, "token", p.t) : findRow_(rows, "code", str_(p.code).toUpperCase());
@@ -455,7 +682,11 @@ function doGet(e) {
       return json_(publicView_(rows, row));
     }
     var reason = closedReason_(ctx_());
-    return json_({ ok: true, open: !reason, closedReason: reason, giftLeft: Math.max(0, GIFT_LIMIT - unitsTaken_(rows)) });
+    var models = readCatalogue_();
+    return json_({
+      ok: true, open: !reason, closedReason: reason, giftLeft: Math.max(0, GIFT_LIMIT - unitsTaken_(rows)),
+      models: models ? models.models : null, texts: readTexts_()
+    });
   } catch (err) {
     return json_(fail_("server-error", "ระบบขัดข้อง กรุณาลองใหม่"));
   }
@@ -482,6 +713,9 @@ function book_(body) {
   var sheet = getSheet_();
   var dup = findRow_(readRows_(sheet), "requestId", input.requestId);
   if (dup) return { ok: true, bookingCode: dup.code, token: dup.token };
+  // After the retry check: a saved booking must succeed again even if its model has closed since. Before Drive: no files for a refusal.
+  var pick = pickModel_(readCatalogue_(), input);
+  if (!pick.ok) return pick;
 
   // File first, outside the lock: Drive is slow and a stray file is harmless.
   var code = newCode_();
@@ -500,7 +734,8 @@ function book_(body) {
     PropertiesService.getScriptProperties().setProperty("LAST_DOC_NO", docNo);
     var at = lastRow_(sheet) + 1;
     if (at > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), 100); // writing past the grid throws and loses the booking
-    sheet.getRange(at, COL.model, 1, 2).setValues([[safeCell_(input.model), docNo]]);
+    sheet.getRange(at, COL.model, 1, 2).setValues([[safeCell_(pick.model), docNo]]);
+    sheet.getRange(at, COL.price, 1, 4).setValues([[pick.snap.price, pick.snap.subsidy, pick.snap.extra, safeCell_(pick.snap.gift)]]); // X, the link formula, stays untouched
     sheet.getRange(at, 1, 1, HEADERS.length).setValues([[
       now, code, S.review, safeCell_(input.name), input.phone, safeCell_(input.email), input.nationalId, input.qty,
       input.colors.map(safeCell_).join(", "), input.purchase, input.konlaKanPlus, input.qty * DEPOSIT, idUrl, now, slipUrl, "", "", input.requestId, token
@@ -536,12 +771,13 @@ function onOpen() {
 function issueDocNumbers() {
   var sheet = getSheet_(); // before the lock: getSheet_ may take it too
   var props = PropertiesService.getScriptProperties();
+  var cat = readCatalogue_(); // before the lock, like getSheet_
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   var plan;
   try {
     var rows = readRows_(sheet);
-    plan = issuePlan_(rows, props.getProperty("LAST_DOC_NO") || "", new Date(), newToken_);
+    plan = issuePlan_(rows, props.getProperty("LAST_DOC_NO") || "", new Date(), newToken_, cat);
     if (plan.changes.length) {
       if (plan.last) props.setProperty("LAST_DOC_NO", plan.last);
       var mute = plan.changes.filter(function (c) { return c.mute; }).map(function (c) { return "Q" + c.row; });
@@ -556,6 +792,10 @@ function issueDocNumbers() {
       });
       sheet.getRange(2, COL.token, n, 1).setValues(tokens);
       sheet.getRange(2, COL.docNo, n, 1).setValues(nos);
+      // One row at a time: a Y..AB block write would rewrite the other rows' prices.
+      plan.changes.forEach(function (c) {
+        if (c.snap) sheet.getRange(c.row, COL.price, 1, 4).setValues([[c.snap.price, c.snap.subsidy, c.snap.extra, safeCell_(c.snap.gift)]]);
+      });
       SpreadsheetApp.flush();
     }
   } finally {
@@ -569,6 +809,7 @@ function issueDocNumbers() {
 }
 
 function showPrintPanel() {
+  getSheet_(); // first-run setup (Y..AB, the two tabs) happens here for the owner, not inside a buyer's request
   SpreadsheetApp.getUi().showSidebar(HtmlService.createHtmlOutput(sidebarHtml_()).setTitle("พิมพ์ใบจอง"));
 }
 
@@ -603,15 +844,16 @@ function print_(body) {
   if (!raw) return fail_("expired", "ลิงก์พิมพ์หมดอายุ กรุณาสั่งพิมพ์จากเมนูใบจองใน Sheet อีกครั้ง");
   var tokens = JSON.parse(raw);
   var rows = readRows_(getSheet_());
+  var cat = readCatalogue_();
   var data = [];
   tokens.forEach(function (t) {
     var r = findRow_(rows, "token", t);
     if (!r || !holdsQueue_(r)) return;
-    var v = docView_(rows, r);
+    var v = docView_(rows, r, cat);
     delete v.token;
     data.push(v);
   });
-  return { ok: true, data: data };
+  return { ok: true, data: data, texts: readTexts_() };
 }
 
 // Lives inside the light Google Sheets sidebar (300px), so it is light, unlike the dark booking site.
