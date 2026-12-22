@@ -681,6 +681,7 @@ describe("catalogue setup", () => {
       ["ขาวมุก", "แดง", "น้ำเงิน", "เงิน", "ดำ", "ฟ้า"],
       ["เขียว", "แดง", "ขาว", "เทา"]
     ])
+    expect(c.models.filter((m: { brand: string }) => m.brand === "AJ EV").map((m: { link: string }) => m.link)).toEqual(["ncv", "goddess", "beats", "taurus"].map((m) => `https://www.aj-ev.com/${m}.php`))
     expect(c.models.find((m: { id: string }) => m.id === "DECO Hannah").colors).toEqual(["แดง", "ฟ้า", "ขาว", "ดำ", "เทา"])
     expect(c.models.find((m: { id: string }) => m.id === "Yadea GT80-P")).toMatchObject({ brand: "Yadea", model: "GT80-P", open: true })
     expect(c.models.length).toBe(1 + 10 + 6 + 5 + 5 + 5 + 4)

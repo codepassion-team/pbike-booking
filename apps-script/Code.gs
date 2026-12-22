@@ -43,7 +43,7 @@ var TEXT_HEADERS = ["หัวข้อ", "ข้อความ"];
 var TEXT_TITLES = { docs: "เอกสารที่ต้องเตรียม", steps: "ขั้นตอนการใช้สิทธิ์" };
 var RZ5_LABEL = "DECO RZ5";
 var CLOSED_MODEL = "รุ่นนี้ปิดรับจองแล้ว หากโอนเงินแล้ว กรุณาติดต่อ 063-832-3868 พร้อมสลิป";
-// First-run content of the รุ่นรถ tab: [brand, model, colours, price, subsidy, extra]. Prices of other models are unknown: blank.
+// First-run content of the รุ่นรถ tab: [brand, model, colours, price, subsidy, extra, catalogue link]. Prices of other models are unknown: blank.
 var SEED = [
   ["DECO", "RZ5", COLORS.join(", "), 63900, 17000, ""]
 ].concat(
@@ -57,8 +57,8 @@ var SEED = [
     ["EM", "Legend Vintage"], ["EM", "Legend Pro"], ["EM", "Milano"], ["EM", "Arena", "ส้ม-เทา, น้ำเงิน-ขาว, แดง-ดำ"], ["EM", "Owen Long Range"],
     ["Sagasonic", "Queen"], ["Sagasonic", "Duke"], ["Sagasonic", "Baron"], ["Sagasonic", "SA-004Q"], ["Sagasonic", "SA-002Q"],
     // AJ EV promotion 4 Jan - 31 Mar 2570, from the dealer's price picture; colours from aj-ev.com product pages
-    ["AJ EV", "NCV", "เทา, ขาว", 139990, 17000, 10000], ["AJ EV", "GODDESS", "ขาว, เทา, ดำ, น้ำเงิน", 69990, 17000, 10000],
-    ["AJ EV", "BEATS", "ขาวมุก, แดง, น้ำเงิน, เงิน, ดำ, ฟ้า", 59990, 17000, 5000], ["AJ EV", "TAURUS", "เขียว, แดง, ขาว, เทา", 44990, 17000, ""]
+    ["AJ EV", "NCV", "เทา, ขาว", 139990, 17000, 10000, "https://www.aj-ev.com/ncv.php"], ["AJ EV", "GODDESS", "ขาว, เทา, ดำ, น้ำเงิน", 69990, 17000, 10000, "https://www.aj-ev.com/goddess.php"],
+    ["AJ EV", "BEATS", "ขาวมุก, แดง, น้ำเงิน, เงิน, ดำ, ฟ้า", 59990, 17000, 5000, "https://www.aj-ev.com/beats.php"], ["AJ EV", "TAURUS", "เขียว, แดง, ขาว, เทา", 44990, 17000, "", "https://www.aj-ev.com/taurus.php"]
   ]
 );
 
@@ -501,7 +501,7 @@ function setupCatalogue_(sheet) {
       sheet.getRange(1, COL.price, 1, 4).setValues([SNAP_HEADERS]).setFontWeight("bold");
     }
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var rows = SEED.map(function (r) { return [r[0], r[1], r[2] || "", r[3] || "", r[4] || "", r[5] || "", "", "", "เปิด"]; });
+    var rows = SEED.map(function (r) { return [r[0], r[1], r[2] || "", r[3] || "", r[4] || "", r[5] || "", "", r[6] || "", "เปิด"]; });
     var cat = seedTab_(ss, CAT_SHEET, CAT_HEADERS, rows);
     if (cat) {
       cat.getRange("I2:I").setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(["เปิด", "ปิด"], true).build());
