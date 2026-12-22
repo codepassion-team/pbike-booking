@@ -48,7 +48,12 @@ export const THANKS_GIFTS = ["เสื้อยืด RZ5 สีดำ 1 ตั
 export const THANKS_UNTIL = Date.parse("2026-12-13T22:00:00+07:00")
 export const getsThanksGift = (model: string, slipAt: string) => model === RZ5 && !!slipAt && Date.parse(slipAt) <= THANKS_UNTIL
 
-export const normalizePhone = (s: string) => s.replace(/[\s-]/g, "")
+const digits = (s: string) => s.replace(/[๐-๙]/g, (c) => String(c.charCodeAt(0) - 0x0e50)).replace(/\D/g, "")
+// Phones autofill +66 81 234 5678; the sheet keeps 0812345678.
+export const normalizePhone = (s: string) => {
+  const d = digits(s).replace(/^(?:00)?66(?=0?\d{9}$)/, "")
+  return d.length === 9 && d[0] !== "0" ? "0" + d : d
+}
 export const isValidThaiPhone = (s: string) => /^0\d{9}$/.test(normalizePhone(s))
 export const isValidName = (s: string) => {
   const n = s.trim().length
@@ -57,7 +62,7 @@ export const isValidName = (s: string) => {
 
 export const isValidEmail = (s: string) => s.trim().length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim())
 
-export const normalizeNationalId = (s: string) => s.replace(/\D/g, "")
+export const normalizeNationalId = digits
 export function isValidNationalId(s: string) {
   const d = normalizeNationalId(s)
   if (!/^\d{13}$/.test(d)) return false

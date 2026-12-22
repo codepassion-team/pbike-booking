@@ -243,7 +243,7 @@ An Obsidian well (Hairline Strong border, 10px corners) under the subsidy questi
 - **Style:** Field background, 1px Hairline border, 6px corners, 12px 14px padding, Anuphan 500 at 1rem, Steel Dim placeholder.
 - **Hover:** Hairline Strong border.
 - **Focus:** Racing Red border plus a 3px red focus glow; the default outline is suppressed.
-- **Error:** Signal Pink-Red border; the message appears as Signal Pink-Red text below.
+- **Error:** Signal Pink-Red border; the message appears as Signal Pink-Red text below. It sits at its own field, for choices, uploads and checkboxes too. The form's button stays enabled: pressing it marks every field that needs work and moves to the first one.
 
 ### Upload drop zone
 A Field row with a 1px dashed Hairline Strong border and 10px corners. It holds a 22px line icon, a bold label with a caption that truncates to one line, and a 44px thumbnail once a file is set. When a file is attached the border turns solid dark green (`#2f5a41`) and the icon turns Pit-Lane Green.

@@ -47,7 +47,7 @@ const units = Array.from({ length: MAX_UNITS }, (_, i) => i + 1)
         </label>
         <label class="field">
           <span class="label">เบอร์โทรศัพท์</span>
-          <input name="phone" type="tel" inputmode="numeric" autocomplete="tel" required maxlength="12" placeholder="081-234-5678" />
+          <input name="phone" type="tel" inputmode="numeric" autocomplete="tel" required maxlength="24" placeholder="081-234-5678" />
           <small>ใช้คู่กับรหัสจองเพื่อเช็คสถานะภายหลัง</small>
         </label>
         <label class="field">
@@ -148,7 +148,6 @@ const units = Array.from({ length: MAX_UNITS }, (_, i) => i + 1)
         <span class="btn__main"><span data-label>ไปขั้นโอนเงิน</span><Icon name="arrow" size={22} /></span>
         <span class="btn__sub">ขั้นต่อไป: โอนค่าจอง 1,000 บาท &amp; แนบสลิป</span>
       </button>
-      <p class="muted center" id="submit-hint" hidden>กรอกข้อมูลและติ๊กยอมรับให้ครบ ปุ่มจองจึงจะกดได้</p>
     </form>
 
     <Footer />

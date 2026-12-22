@@ -1,7 +1,7 @@
 import { DRAFT_KEY, NotReadyError, getStatus, type Draft, type Model, type Texts } from "./api"
 import { $, showFile, toJpeg } from "./ui"
 import {
-  COLORS, COLOR_NAMES, MAX_UNITS, RZ5, SCHEME, forBuyer, isValidEmail, isValidName, isValidNationalId, isValidThaiPhone, normalizeNationalId, normalizePhone, priceLines, priceNote
+  COLORS, COLOR_NAMES, RZ5, SCHEME, forBuyer, isValidEmail, isValidName, isValidNationalId, isValidThaiPhone, normalizeNationalId, normalizePhone, priceLines, priceNote
 } from "../lib/booking"
 
 const form = $<HTMLFormElement>("#booking-form")
@@ -164,8 +164,6 @@ async function load() {
     catNote.textContent = ""
     if (e instanceof NotReadyError) showBanner("ระบบจองยังไม่พร้อม")
     else showBanner("โหลดข้อมูลไม่สำเร็จ กรุณาลองใหม่", true)
-  } finally {
-    syncSubmit()
   }
 }
 
@@ -181,56 +179,87 @@ form.addEventListener("change", (e) => {
   } else if (t.name === "qty" || t.name.startsWith("color-")) showPanels()
   else if (t.name === "konlaKanPlus") showQuote()
   if (t.type === "file") showFile(t)
-  syncSubmit()
+  refreshErrors(t.value ? [t.name] : []) // leaving a field that is filled in wrong says so there and then
 })
-form.addEventListener("input", syncSubmit)
+form.addEventListener("input", () => refreshErrors())
 retry.addEventListener("click", load)
 
 // 1-2345-67890-12-3, the way the number is printed on the card.
 const idInput = $<HTMLInputElement>("[data-id-format]")
 idInput.addEventListener("input", () => {
-  const d = idInput.value.replace(/\D/g, "").slice(0, 13)
+  const d = normalizeNationalId(idInput.value).slice(0, 13)
   idInput.value = [d.slice(0, 1), d.slice(1, 5), d.slice(5, 10), d.slice(10, 12), d.slice(12)].filter(Boolean).join("-")
 })
 
-// First thing still missing, or "" when the form is complete. Drives both the button and the submit guard.
-function problem(d: FormData): string {
+// Everything still missing or wrong, in the order of the page: [input name, message].
+function problems(d: FormData): [string, string][] {
   const s = (k: string) => String(d.get(k) ?? "").trim()
-  const n = qty()
   const { model, colors, chips } = vehicle(d)
-  const idCard = d.get("idCard") as File | null
-  if (!isValidName(s("name"))) return "กรุณากรอกชื่อ-นามสกุล"
-  if (!isValidThaiPhone(s("phone"))) return "เบอร์โทรศัพท์ต้องเป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 0"
-  if (!isValidEmail(s("email"))) return "กรุณากรอกอีเมลให้ถูกต้อง"
-  if (!isValidNationalId(s("nationalId"))) return "เลขบัตรประชาชนไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง"
-  if (!idCard?.size) return "กรุณาแนบรูปบัตรประชาชน"
-  if (!(n >= 1 && n <= MAX_UNITS)) return "จำนวนคันไม่ถูกต้อง"
-  if (!model) return "กรุณากรอกชื่อรุ่นรถ"
-  if (colors.some((c) => !c)) return !chips ? "กรุณากรอกสีที่ต้องการ" : n > 1 ? "กรุณาเลือกสีให้ครบทุกคัน" : "กรุณาเลือกสีรถ"
-  if (!s("purchase")) return "กรุณาเลือกซื้อสดหรือผ่อน"
-  if (!s("konlaKanPlus")) return `กรุณาเลือกว่าจะใช้สิทธิ์${SCHEME}หรือไม่`
-  if (!d.get("acceptTerms") || !d.get("acceptPdpa")) return "กรุณายอมรับเงื่อนไขและการเก็บข้อมูล"
-  return ""
+  const list: [string, string][] = []
+  const need = (ok: unknown, name: string, msg: string) => ok || list.push([name, msg])
+  const idLength = normalizeNationalId(s("nationalId")).length
+  need(isValidName(s("name")), "name", "กรุณากรอกชื่อ-นามสกุล")
+  need(isValidThaiPhone(s("phone")), "phone", s("phone") ? "เบอร์โทรศัพท์ไม่ถูกต้อง ต้องมี 10 หลัก เช่น 081-234-5678" : "กรุณากรอกเบอร์โทรศัพท์")
+  need(isValidEmail(s("email")), "email", s("email") ? "อีเมลไม่ถูกต้อง ตัวอย่าง name@example.com" : "กรุณากรอกอีเมล")
+  need(
+    isValidNationalId(s("nationalId")),
+    "nationalId",
+    !idLength ? "กรุณากรอกเลขบัตรประชาชน" : idLength < 13 ? `เลขบัตรต้องมี 13 หลัก ตอนนี้มี ${idLength} หลัก` : "เลขบัตรประชาชนไม่ถูกต้อง กรุณาเทียบกับบัตรอีกครั้ง"
+  )
+  need((d.get("idCard") as File | null)?.size, "idCard", "กรุณาแนบรูปบัตรประชาชน")
+  need(model, typed() ? "otherModel" : "modelId", typed() ? "กรุณาพิมพ์ชื่อรุ่น" : "กรุณาเลือกรุ่น")
+  if (chips) colors.forEach((c, i) => need(c, `color-${i + 1}`, "กรุณาเลือกสีรถ"))
+  else need(colors[0], "otherColor", "กรุณาพิมพ์สีที่ต้องการ")
+  need(s("purchase"), "purchase", "กรุณาเลือกซื้อสดหรือผ่อน")
+  need(s("konlaKanPlus"), "konlaKanPlus", `กรุณาเลือกว่าจะใช้สิทธิ์${SCHEME}หรือไม่`)
+  need(d.get("acceptTerms"), "acceptTerms", "กรุณาติ๊กยอมรับเงื่อนไข")
+  need(d.get("acceptPdpa"), "acceptPdpa", "กรุณาติ๊กยินยอมให้เก็บข้อมูล")
+  return list
 }
-const hint = $("#submit-hint")
-function syncSubmit() {
-  const missing = problem(new FormData(form))
-  submit.disabled = !open || !!missing
-  hint.hidden = !open || !missing
-  // A disabled button never fires submit, so the hint is the only place the reason can show.
-  hint.textContent = missing
+
+const boxOf = (name: string) => form.querySelector<HTMLElement>(`[name="${name}"]`)!.closest<HTMLElement>(".drop, .check, .field")!
+function showError(name: string, msg = "") {
+  const box = boxOf(name)
+  const id = `err-${name}`
+  document.getElementById(id)?.remove()
+  const target = box.getAttribute("role") === "radiogroup" ? box : field(name)
+  target.toggleAttribute("aria-invalid", !!msg)
+  if (!msg) return target.removeAttribute("aria-describedby")
+  target.setAttribute("aria-invalid", "true")
+  target.setAttribute("aria-describedby", id)
+  const p = Object.assign(document.createElement("span"), { id, className: "err field-err", textContent: msg })
+  if (box.classList.contains("field")) box.append(p)
+  else box.after(p)
+}
+
+// Fields whose error is on screen. Typing never raises a new error, it only updates or clears these.
+const flagged = new Set<string>()
+function refreshErrors(flag: string[] = []) {
+  const found = new Map(problems(new FormData(form)))
+  for (const n of flag) if (found.has(n)) flagged.add(n)
+  for (const n of flagged) {
+    showError(n, found.get(n))
+    if (!found.has(n)) flagged.delete(n)
+  }
+  if (!flagged.size) formError.hidden = true
+}
+
+// Marks every field that needs work and moves to the first one.
+function valid(): boolean {
+  const missing = problems(new FormData(form))
+  if (!missing.length) return true
+  refreshErrors(missing.map(([name]) => name))
+  fail("ยังกรอกไม่ครบหรือไม่ถูกต้อง ดูข้อความสีแดงในแต่ละช่อง")
+  const first = missing[0][0]
+  form.querySelector<HTMLElement>(`[name="${first}"]`)!.focus({ preventScroll: true })
+  boxOf(first).scrollIntoView({ block: "center" })
+  return false
 }
 
 form.addEventListener("submit", async (e) => {
   e.preventDefault()
   formError.hidden = true
-  const d = new FormData(form)
-  const s = (k: string) => String(d.get(k) ?? "").trim()
-  const missing = problem(d)
-  if (missing) return fail(missing)
-  const n = qty()
-  const { model, colors } = vehicle(d)
-  const idCard = d.get("idCard") as File
+  if (!valid()) return
 
   submit.disabled = true
   const label = submit.querySelector("[data-label]")!
@@ -238,9 +267,16 @@ form.addEventListener("submit", async (e) => {
   label.textContent = "กำลังเตรียมข้อมูล…"
   submit.setAttribute("aria-busy", "true")
   try {
+    if (!open) await load() // the status never loaded, or was still loading: ask again instead of leaving a dead button
+    if (!open) return fail($("#status-msg").textContent!)
+    if (!valid()) return // that load may have swapped the models under the buyer's choice
+    const d = new FormData(form)
+    const s = (k: string) => String(d.get(k) ?? "").trim()
+    const n = qty()
+    const { model, colors } = vehicle(d)
     let idCardJpeg: string
     try {
-      idCardJpeg = await toJpeg(idCard)
+      idCardJpeg = await toJpeg(d.get("idCard") as File)
     } catch {
       return fail("อ่านไฟล์รูปไม่ได้ กรุณาแนบเป็นรูปภาพ (JPG หรือ PNG)")
     }
@@ -269,9 +305,10 @@ form.addEventListener("submit", async (e) => {
   } finally {
     label.textContent = idle
     submit.removeAttribute("aria-busy")
-    syncSubmit()
+    submit.disabled = false
   }
 })
 
 setModels(BUILT_IN) // fills the selects and chips from the built-in RZ5 until the sheet answers
+submit.disabled = false
 load()
