@@ -47,15 +47,21 @@ var CLOSED_MODEL = "รุ่นนี้ปิดรับจองแล้ว
 var SEED = [
   ["DECO", "RZ5", COLORS.join(", "), 63900, 17000, ""]
 ].concat(
-  ["S45", "DX30", "Bello", "Lanzo", "Purra"].reduce(function (a, m) {
-    return a.concat([["DECO", m + " Standard"], ["DECO", m + " Plus"]]);
+  [
+    ["S45", "ขาว, เขียว, ดำ"],
+    ["DX30", "ดำ, ขาว, แดง"],
+    ["Bello", "ฟ้า, ขาว, ดำ"],
+    ["Lanzo", "ขาว, เทา, ดำ, เหลือง, เขียว"],
+    ["Purra", "เขียว, ขาว, เทา, น้ำตาลอ่อน, ม่วง"]
+  ].reduce(function (a, m) {
+    return a.concat([["DECO", m[0] + " Standard", m[1]], ["DECO", m[0] + " Plus", m[1]]]);
   }, []),
   [
-    ["DECO", "Hannah", "แดง, ฟ้า, ขาว, ดำ, เทา"], ["DECO", "Luciano", "แดง, ขาว, เทา, ดำ, เขียว"], ["DECO", "G-5"], ["DECO", "Susu"],
-    ["DECO", "Double Ace"], ["DECO", "Super Ace"],
-    ["Yadea", "GT80-P"], ["Yadea", "GT80", "ขาว, เทาฟ้า, แดง"], ["Yadea", "OSTA", "ขาว, เทา, ดำ"], ["Yadea", "GS70", "ขาว, เทา, ดำ"], ["Yadea", "RS20-P"],
-    ["EM", "Legend Vintage"], ["EM", "Legend Pro"], ["EM", "Milano"], ["EM", "Arena", "ส้ม-เทา, น้ำเงิน-ขาว, แดง-ดำ"], ["EM", "Owen Long Range"],
-    ["Sagasonic", "Queen"], ["Sagasonic", "Duke"], ["Sagasonic", "Baron"], ["Sagasonic", "SA-004Q"], ["Sagasonic", "SA-002Q"],
+    ["DECO", "Hannah", "แดง, ฟ้า, ขาว, ดำ, เทา"], ["DECO", "Luciano", "แดง, ขาว, เทา, ดำ, เขียว"], ["DECO", "G-5", "ขาว, เทา, ดำ, แดง"], ["DECO", "Susu", "เขียว, ฟ้า, แดง"],
+    ["DECO", "Double Ace", "ขาว, แดง, น้ำเงิน, เขียว"], ["DECO", "Super Ace", "ขาว, แดง, น้ำเงิน, เขียว"],
+    ["Yadea", "GT80-P", "เทา, แดง, ขาว"], ["Yadea", "GT80", "ขาว, เทาฟ้า, แดง"], ["Yadea", "OSTA", "ขาว, เทา, ดำ"], ["Yadea", "GS70", "ขาว, เทา, ดำ"], ["Yadea", "RS20-P", "ครีม, ดำด้าน, เทา, ขาว"],
+    ["EM", "Legend Vintage", "ครีม, แดง, ดำ"], ["EM", "Legend Pro", "ขาว, เทา, ดำ, เขียว, ส้ม, ฟ้า, ขาว-ดำ, ดำ-เทา, เทา-ขาว"], ["EM", "Milano", "ดำ, ขาว, ขาว-ทอง, ขาว-ม่วง, ดำ-เขียว, ดำ-แดง, ขาว-ดำ"], ["EM", "Arena", "ส้ม-เทา, น้ำเงิน-ขาว, แดง-ดำ"], ["EM", "Owen Long Range", "ขาว, ขาว-น้ำเงิน, เขียว-ขาว"],
+    ["Sagasonic", "Queen"], ["Sagasonic", "Duke", "ขาว, เขียว, เทา, ส้ม"], ["Sagasonic", "Baron", "ครีม, ขาว, ส้มแดง, เทา, เขียว"], ["Sagasonic", "SA-004Q", "เทา, ขาว, แดง, น้ำเงิน"], ["Sagasonic", "SA-002Q", "ขาว, น้ำตาลอ่อน, เทา, เขียว, ดำ, แดง"],
     // AJ EV promotion 4 Jan - 31 Mar 2570, from the dealer's price picture; colours from aj-ev.com product pages
     ["AJ EV", "NCV", "เทา, ขาว", 139990, 17000, 10000, "https://www.aj-ev.com/ncv.php"], ["AJ EV", "GODDESS", "ขาว, เทา, ดำ, น้ำเงิน", 69990, 17000, 10000, "https://www.aj-ev.com/goddess.php"],
     ["AJ EV", "BEATS", "ขาวมุก, แดง, น้ำเงิน, เงิน, ดำ, ฟ้า", 59990, 17000, 5000, "https://www.aj-ev.com/beats.php"], ["AJ EV", "TAURUS", "เขียว, แดง, ขาว, เทา", 44990, 17000, "", "https://www.aj-ev.com/taurus.php"]
