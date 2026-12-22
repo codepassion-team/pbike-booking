@@ -9,6 +9,8 @@ export const COLOR_NAMES: Record<(typeof COLORS)[number], { en: string; hex: str
 // Bookings for any other DECO model carry the model and colour as typed, and stay out of the RZ5 gift queue.
 export const RZ5 = "RZ5"
 export const modelLabel = (m: string) => (m === RZ5 ? "DECO RZ5" : m)
+// The number on the booking document: the running number when staff back office issued one, else the booking code.
+export const docNumber = (b: { docNo?: string; bookingCode?: string }) => b.docNo || b.bookingCode || "-"
 export const MAX_UNITS = 1 // confirmed: one unit per booking
 export const DEPOSIT = 1000
 // Suggestions for the "other model" field (customer can still type anything); colours only where the dealer listed them.

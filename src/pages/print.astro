@@ -1,0 +1,244 @@
+---
+import Base from "../layouts/Base.astro"
+import Brand from "../components/Brand.astro"
+import Paper from "../components/Paper.astro"
+---
+
+<Base title="พิมพ์ใบจอง · DECO RZ5">
+  <Brand />
+  <main class="print-page">
+    <p id="loading" class="banner" role="status">กำลังโหลดใบจอง… ถ้าเลือกหลายใบอาจใช้เวลาสักครู่</p>
+    <section id="missing" class="card done" hidden>
+      <h1>เปิดหน้าพิมพ์ไม่ได้</h1>
+      <p class="muted" data-missing-msg>ลิงก์นี้ไม่สมบูรณ์</p>
+    </section>
+
+    <div id="job" data-show="all" hidden>
+      <div class="pp-controls">
+        <fieldset>
+          <legend>สิ่งที่จะพิมพ์</legend>
+          <label><input type="radio" autocomplete="off" name="show" value="all" checked /> ทั้งหมด</label>
+          <label><input type="radio" autocomplete="off" name="show" value="table" /> ตารางสรุป</label>
+          <label><input type="radio" autocomplete="off" name="show" value="docs" /> ใบจอง</label>
+        </fieldset>
+        <button type="button" class="btn" id="go" disabled><span class="btn__main">พิมพ์</span></button>
+        <p class="muted" id="ready" role="status">กำลังเตรียมหน้า…</p>
+      </div>
+
+      <section class="pp-summary">
+        <h1>สรุปใบจอง</h1>
+        <table>
+          <thead>
+            <tr>
+              <th>ลำดับ</th><th>เลขที่</th><th>วันที่จอง</th><th>ชื่อ-นามสกุล</th><th>เบอร์</th><th>รุ่น</th><th>สี</th><th class="pp-num">ยอดโอน</th><th>สถานะ</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+          <tfoot>
+            <tr><td colspan="7" id="count"></td><td class="pp-num" id="total"></td><td></td></tr>
+          </tfoot>
+        </table>
+      </section>
+
+      <div id="papers"></div>
+    </div>
+  </main>
+  <template id="paper-tpl"><Paper /></template>
+  <script>
+    import { getPrintJob } from "../scripts/api"
+    import type { PrintDoc } from "../scripts/api"
+    import { date, fillPaper } from "../scripts/paper"
+    import { $ } from "../scripts/ui"
+    import { docNumber, modelLabel } from "../lib/booking"
+
+    const ticket = new URLSearchParams(location.hash.slice(1)).get("j") ?? ""
+    const job = $("#job")
+    const go = $<HTMLButtonElement>("#go")
+
+    function missing(msg?: string) {
+      $("#loading").hidden = true
+      $("#missing").hidden = false
+      if (msg) $("[data-missing-msg]").textContent = msg
+    }
+
+    const cell = (tr: HTMLElement, text: string, cls = "") => {
+      const td = tr.appendChild(document.createElement("td"))
+      td.textContent = text
+      td.className = cls
+    }
+
+    function render(data: PrintDoc[]) {
+      const tpl = $<HTMLTemplateElement>("#paper-tpl")
+      const rows = document.createDocumentFragment()
+      const papers = document.createDocumentFragment()
+      data.forEach((b, i) => {
+        const tr = rows.appendChild(document.createElement("tr"))
+        cell(tr, String(i + 1), "pp-num")
+        cell(tr, docNumber(b), "pp-nowrap")
+        cell(tr, date(b.bookedAt, "short"), "pp-nowrap")
+        cell(tr, b.name)
+        cell(tr, b.phone)
+        cell(tr, modelLabel(b.model))
+        cell(tr, b.color)
+        cell(tr, b.amount.toLocaleString("th-TH"), "pp-num")
+        cell(tr, b.status, "pp-nowrap")
+        const item = papers.appendChild(document.createElement("div"))
+        item.className = "pp-item"
+        item.appendChild(tpl.content.cloneNode(true))
+        fillPaper(item, b)
+      })
+      $("#rows").append(rows)
+      $("#papers").append(papers)
+      $("#count").textContent = `รวม ${data.length.toLocaleString("th-TH")} ใบ`
+      $("#total").textContent = data.reduce((sum, b) => sum + b.amount, 0).toLocaleString("th-TH")
+    }
+
+    async function load() {
+      if (!ticket) return missing()
+      try {
+        const r = await getPrintJob(ticket)
+        if (!r.ok) return missing(r.message)
+        if (!r.data.length) return missing("ใบจองในชุดนี้พิมพ์ไม่ได้แล้ว (ถูกยกเลิกหรือสลิปไม่ผ่าน)")
+        render(r.data)
+        $("#loading").hidden = true
+        job.hidden = false
+        // The logos and fonts must be in before print(), or the first pages come out without them.
+        await Promise.allSettled([document.fonts.ready, ...[...document.images].map((i) => i.decode())])
+        $("#ready").textContent = `พร้อมพิมพ์ ${r.data.length.toLocaleString("th-TH")} ใบ`
+        go.disabled = false
+      } catch {
+        missing("เชื่อมต่อไม่สำเร็จ กรุณาโหลดหน้าใหม่")
+      }
+    }
+
+    document.querySelectorAll<HTMLInputElement>("input[name=show]").forEach((r) => r.addEventListener("change", () => (job.dataset.show = r.value)))
+    go.addEventListener("click", () => print())
+    load()
+  </script>
+</Base>
+
+<style is:global>
+  .print-page {
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 24px var(--gutter) 40px;
+  }
+  .print-page #job {
+    display: grid;
+    gap: 16px;
+  }
+  .print-page #job[hidden] {
+    display: none;
+  }
+  .pp-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 20px;
+  }
+  .pp-controls fieldset {
+    display: flex;
+    gap: 16px;
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--r);
+    padding: 8px 14px;
+  }
+  .pp-controls label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .pp-summary {
+    background: #fff;
+    color: #111;
+    border-radius: var(--r);
+    padding: clamp(14px, 4vw, 28px);
+    overflow-x: auto;
+  }
+  .pp-summary h1 {
+    margin: 0 0 12px;
+    font: 600 1.1rem var(--body);
+  }
+  .pp-summary table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+  }
+  .pp-summary th,
+  .pp-summary td {
+    border: 1px solid #999;
+    padding: 4px 8px;
+    text-align: left;
+  }
+  .pp-summary thead {
+    display: table-header-group; /* repeats on every printed page */
+  }
+  .pp-summary tr {
+    break-inside: avoid;
+  }
+  .pp-summary .pp-num {
+    text-align: right;
+  }
+  .pp-summary .pp-nowrap {
+    white-space: nowrap;
+  }
+  .pp-summary tfoot {
+    display: table-row-group; /* the total once at the end, not on every page */
+  }
+  .pp-summary tfoot td {
+    font-weight: 600;
+  }
+  #papers {
+    display: grid;
+    gap: 16px;
+  }
+  .print-page [data-show="table"] #papers,
+  .print-page [data-show="docs"] .pp-summary {
+    display: none;
+  }
+  @media print {
+    @page {
+      size: A4;
+      margin: 12mm;
+    }
+    :root {
+      color-scheme: light; /* dark margins when "Background graphics" is on */
+    }
+    html body {
+      background: #fff;
+    }
+    .brand,
+    .pp-controls,
+    #loading,
+    #missing {
+      display: none;
+    }
+    .print-page {
+      padding: 0;
+      max-width: none;
+    }
+    /* Pagination needs block flow: a grid or flex ancestor makes the papers one unbreakable item. */
+    .print-page,
+    .print-page #job,
+    #papers {
+      display: block;
+    }
+    .pp-summary {
+      padding: 0;
+      border-radius: 0;
+      overflow: visible;
+      font-size: 8.5pt;
+    }
+    .pp-summary th,
+    .pp-summary td {
+      padding: 2px 5px;
+    }
+    .pp-item {
+      break-before: page;
+    }
+    /* Documents only: no blank page before the first one. */
+    [data-show="docs"] .pp-item:first-child {
+      break-before: auto;
+    }
+  }
+</style>

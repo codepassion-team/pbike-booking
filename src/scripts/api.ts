@@ -22,7 +22,9 @@ export type BookingDoc = Booking & {
   konlaKanPlus: string
   bookedAt: string
   slipAt: string
+  docNo?: string // running document number; absent on rows from before the back office, and from an older Code.gs
 }
+export type PrintDoc = Omit<BookingDoc, "token">
 export type Fail = { ok: false; error: string; message: string }
 export type BookReq = {
   requestId: string
@@ -86,4 +88,10 @@ export async function getDoc(token: string): Promise<BookingDoc | Fail> {
 export async function findBooking(code: string, phone: string): Promise<Booking | Fail> {
   if (need()) return (await mock()).mockGet({ code, phone })
   return get(`?code=${encodeURIComponent(code)}&phone=${encodeURIComponent(phone)}`)
+}
+
+// One request for a whole print job; the ticket (from the sheet menu) is in the body, never the query string.
+export async function getPrintJob(ticket: string): Promise<{ ok: true; data: PrintDoc[] } | Fail> {
+  if (need()) return (await mock()).mockPrint(ticket)
+  return post({ action: "print", ticket })
 }
