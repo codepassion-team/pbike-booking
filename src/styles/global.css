@@ -317,8 +317,20 @@ input:focus-visible {
   border-color: var(--red);
   box-shadow: 0 0 0 3px rgb(215 25 32 / 0.25);
 }
-input[aria-invalid="true"] {
+input[aria-invalid="true"],
+[aria-invalid="true"] :is(.seg, .swatch span),
+.drop:has([aria-invalid="true"]) {
   border-color: var(--red-ink);
+}
+.field-err {
+  font-size: 0.88rem;
+}
+/* These sit after their control, not inside it: pull them back towards it. */
+.drop + .field-err {
+  margin-top: -10px;
+}
+.check + .field-err {
+  margin: -6px 0 0 32px;
 }
 
 .other {
