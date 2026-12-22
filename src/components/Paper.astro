@@ -1,5 +1,5 @@
 ---
-import { DEPOSIT } from "../lib/booking"
+import { DEPOSIT, SCHEME } from "../lib/booking"
 ---
 
 <article class="paper">
@@ -7,9 +7,10 @@ import { DEPOSIT } from "../lib/booking"
     <div>
       <p class="paper__logo">
         <img src="/logo-pbike.png" alt="P-Bike EV" width="66" height="40" />
-        <img src="/logo-deco.png" alt="DECO" width="90" height="40" />
+        <img data-brand-logo alt="" hidden />
+        <span class="paper__brand" data-brand-text hidden></span>
       </p>
-      <h1>ใบจองรถมอเตอร์ไซค์ไฟฟ้า DECO (ออนไลน์)</h1>
+      <h1 data-f="title">ใบจองรถมอเตอร์ไซค์ไฟฟ้า (ออนไลน์)</h1>
     </div>
     <dl class="paper__no">
       <dt>เลขที่</dt><dd data-f="docNo"></dd>
@@ -45,15 +46,26 @@ import { DEPOSIT } from "../lib/booking"
     <h2>รายละเอียดการสั่งซื้อ</h2>
     <dl class="paper__grid">
       <dt>การชำระเงิน</dt><dd data-f="purchase"></dd>
-      <dt>สิทธิ์คนละคัน Plus</dt><dd data-f="konlaKanPlus"></dd>
-      <dt>ของแถม</dt><dd data-f="gift" style="white-space: pre-line"></dd>
+      <dt>สิทธิ์{SCHEME}</dt><dd data-f="konlaKanPlus"></dd>
+      <dt>ของแถม</dt><dd class="paper__wide" data-f="gift" style="white-space: pre-line"></dd>
     </dl>
   </section>
+
+  <section data-price hidden>
+    <h2>ราคา</h2>
+    <table class="paper__price"><tbody data-price-rows></tbody></table>
+    <div class="paper__notes" data-price-notes></div>
+  </section>
+
+  <div class="paper__texts" data-texts hidden>
+    <section data-text="docs" hidden><h2>เอกสารที่ต้องเตรียม</h2><p data-f="docs"></p></section>
+    <section data-text="steps" hidden><h2>ขั้นตอนการใช้สิทธิ์</h2><p data-f="steps"></p></section>
+  </div>
 
   <p class="paper__stamp" data-f="status"></p>
 
   <footer class="paper__terms">
-    <p>เงื่อนไข: ค่าจอง {DEPOSIT.toLocaleString("th-TH")} บาท/คัน หักออกจากราคารถ ณ วันรับรถ · กำหนดส่งมอบเป็นไปตามแผนของบริษัทฯ · ราคาพิเศษขึ้นกับสิทธิ์คนละคัน Plus · เงื่อนไขเป็นไปตามที่บริษัทฯ กำหนด</p>
+    <p>เงื่อนไข: ค่าจอง {DEPOSIT.toLocaleString("th-TH")} บาท/คัน หักออกจากราคารถ ณ วันรับรถ · กำหนดส่งมอบเป็นไปตามแผนของบริษัทฯ · ราคาพิเศษขึ้นกับสิทธิ์{SCHEME} · เงื่อนไขเป็นไปตามที่บริษัทฯ กำหนด</p>
     <p>การจองมีผลเมื่อเจ้าหน้าที่ตรวจสลิปและยืนยันแล้ว · ติดต่อ 063-832-3868 · LINE @P-bike-eV</p>
   </footer>
 </article>
@@ -86,6 +98,50 @@ import { DEPOSIT } from "../lib/booking"
   .paper__logo img {
     height: 40px;
     width: auto;
+  }
+  .paper [hidden] {
+    display: none;
+  }
+  .paper__brand {
+    font: 700 1.3rem var(--display);
+  }
+  .paper__price {
+    border-collapse: collapse;
+    width: 100%;
+    max-width: 420px;
+  }
+  .paper__price :global(th) {
+    padding: 1px 24px 1px 0;
+    color: #555;
+    font-weight: 400;
+    text-align: left;
+  }
+  .paper__price :global(td) {
+    padding: 1px 0;
+    text-align: right;
+    font: 600 1rem var(--display);
+    font-variant-numeric: tabular-nums;
+  }
+  .paper__price :global(tr[data-net] > *) {
+    padding-top: 4px;
+    border-top: 1px solid #111;
+    color: #111;
+    font-weight: 700;
+  }
+  .paper__notes :global(p) {
+    margin: 4px 0 0;
+    font-size: 0.8rem;
+    color: #444;
+  }
+  .paper__texts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 12px;
+  }
+  .paper__texts p {
+    margin: 0;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
   }
   .paper h1 {
     margin: 4px 0 0;
@@ -123,6 +179,9 @@ import { DEPOSIT } from "../lib/booking"
     .paper__grid {
       grid-template-columns: max-content 1fr max-content 1fr;
     }
+    .paper__wide {
+      grid-column: 2 / -1; /* a long gift list gets the whole row */
+    }
   }
   .paper__stamp {
     justify-self: end;
@@ -152,28 +211,52 @@ import { DEPOSIT } from "../lib/booking"
     /* One A4 page whatever the screen width: print layout ignores the phone breakpoints. */
     .paper {
       padding: 0;
-      gap: 10px;
+      gap: 6px;
       font-size: 10pt;
       break-inside: avoid;
     }
     .paper section {
-      padding: 8px 12px;
+      padding: 5px 10px;
       break-inside: avoid;
+    }
+    .paper h2 {
+      margin-bottom: 4px;
+    }
+    .paper .paper__wide {
+      grid-column: 2 / -1;
     }
     .paper__logo {
       gap: 8mm;
-      padding: 2mm 0 3mm;
+      padding: 1mm 0 1mm;
     }
     .paper__logo img {
-      height: 14mm;
+      height: 12mm;
     }
     .paper .paper__grid {
       grid-template-columns: max-content 1fr max-content 1fr;
       gap: 2px 12px;
     }
+    .paper__texts {
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      font-size: 7.5pt;
+      line-height: 1.3;
+    }
+    .paper__texts h2 {
+      font-size: 9pt;
+      margin-bottom: 4px;
+    }
+    .paper__price :global(td) {
+      font-size: 10pt;
+    }
+    .paper__notes :global(p) {
+      font-size: 8pt;
+      margin-top: 1px;
+    }
     .paper__stamp {
-      font-size: 12pt;
-      padding: 4px 10px;
+      font-size: 11pt;
+      padding: 2px 8px;
+      margin: -2mm 0;
     }
     .paper__terms {
       font-size: 8pt;

@@ -13,32 +13,34 @@ export const modelLabel = (m: string) => (m === RZ5 ? "DECO RZ5" : m)
 export const docNumber = (b: { docNo?: string; bookingCode?: string }) => b.docNo || b.bookingCode || "-"
 export const MAX_UNITS = 1 // confirmed: one unit per booking
 export const DEPOSIT = 1000
-// Suggestions for the "other model" field (customer can still type anything); colours only where the dealer listed them.
-export const OTHER_MODELS: Record<string, string[]> = {
-  ...Object.fromEntries(
-    ["S45", "DX30", "Bello", "Lanzo", "Purra"].flatMap((m) => [`DECO ${m} Standard`, `DECO ${m} Plus`]).map((m) => [m, []])
-  ),
-  "DECO Hannah": ["แดง", "ฟ้า", "ขาว", "ดำ", "เทา"],
-  "DECO Luciano": ["แดง", "ขาว", "เทา", "ดำ", "เขียว"],
-  "DECO G-5": [],
-  "DECO Susu": [],
-  "DECO Double Ace": [],
-  "DECO Super Ace": [],
-  "Yadea GT80-P": [],
-  "Yadea GT80": ["ขาว", "เทาฟ้า", "แดง"],
-  "Yadea OSTA": ["ขาว", "เทา", "ดำ"],
-  "Yadea GS70": ["ขาว", "เทา", "ดำ"],
-  "Yadea RS20-P": [],
-  "EM Legend Vintage": [],
-  "EM Legend Pro": [],
-  "EM Milano": [],
-  "EM Arena": ["ส้ม-เทา", "น้ำเงิน-ขาว", "แดง-ดำ"],
-  "EM Owen Long Range": [],
-  "Sagasonic Queen": [],
-  "Sagasonic Duke": [],
-  "Sagasonic Baron": [],
-  "Sagasonic SA-004Q": [],
-  "Sagasonic SA-002Q": []
+// The government subsidy scheme as buyers read it. The stored answer stays ใช้ / ไม่ใช้ and the API field konlaKanPlus keeps its name.
+export const SCHEME = "มอเตอร์ไซค์ช่วยไทยพลัส"
+// A brand's logo on the booking document; a brand without a file prints its name as text. Add a logo = file in public/ + a line here.
+export const BRAND_LOGOS: Record<string, string> = { DECO: "/logo-deco.png" }
+export const brandOf = (b: { brand?: string; model: string }) => b.brand || (modelLabel(b.model).startsWith("DECO") ? "DECO" : "")
+
+export type Price = { price: number; subsidy: number; extra: number }
+// What a model costs this buyer: the deductions count only for a buyer who uses the subsidy. undefined = no price to show.
+export function forBuyer(m: { price?: number; subsidy?: number; extra?: number }, plus: string): Price | undefined {
+  if (m.price === undefined) return undefined
+  const use = plus === "ใช้"
+  return { price: m.price, subsidy: use ? (m.subsidy ?? 0) : 0, extra: use ? (m.extra ?? 0) : 0 }
+}
+const baht = (n: number) => n.toLocaleString("th-TH")
+// Rows of the price table. The net is derived here, never stored, and appears only when something is deducted.
+export function priceLines(p: Price): { label: string; baht: string; net?: true }[] {
+  const lines: { label: string; baht: string; net?: true }[] = [{ label: "ราคาปกติ", baht: baht(p.price) }]
+  if (p.subsidy) lines.push({ label: `เงินอุดหนุน${SCHEME}`, baht: "-" + baht(p.subsidy) })
+  if (p.extra) lines.push({ label: "ส่วนลดเพิ่ม", baht: "-" + baht(p.extra) })
+  if (p.subsidy || p.extra) lines.push({ label: "ราคาโดยประมาณ*", baht: baht(p.price - p.subsidy - p.extra), net: true })
+  return lines
+}
+// Every promotional number carries its condition.
+export function priceNote(brand: string, p: Price): string[] {
+  if (!p.subsidy && !p.extra) return []
+  const notes = [`*ใช้ได้เมื่อได้รับสิทธิ์${SCHEME}แล้วเท่านั้น เงื่อนไขอาจเปลี่ยนตามโครงการภาครัฐ`]
+  if (brand === "AJ EV") notes.push("โปรโมชั่น AJ EV 4 ม.ค. – 31 มี.ค. 2570")
+  return notes
 }
 export const GIFT_LIMIT = 300
 // The 300-unit gift quota filled from booth bookings, so every RZ5 slip in by the deadline gets DECO's thank-you set instead.

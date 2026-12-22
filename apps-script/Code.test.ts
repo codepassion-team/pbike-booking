@@ -25,21 +25,24 @@ beforeAll(async () => {
 })
 
 // Fake Apps Script world: a grid sheet plus the services Code.gs calls.
-const COLS = { bookedAt: 1, code: 2, status: 3, name: 4, phone: 5, email: 6, nationalId: 7, qty: 8, color: 9, purchase: 10, plus: 11, amount: 12, slipAt: 14, emailedAt: 17, requestId: 18, token: 19, model: 22, docNo: 23 }
-const WIDTH = 24
+const COLS = { bookedAt: 1, code: 2, status: 3, name: 4, phone: 5, email: 6, nationalId: 7, qty: 8, color: 9, purchase: 10, plus: 11, amount: 12, slipAt: 14, emailedAt: 17, requestId: 18, token: 19, model: 22, docNo: 23, price: 25, subsidy: 26, extra: 27, gift: 28 }
+const WIDTH = 28
 const sheetRow = (o: Record<string, unknown>) => {
   const r: unknown[] = Array(WIDTH).fill("")
   for (const [k, v] of Object.entries(o)) r[COLS[k as keyof typeof COLS] - 1] = v
   return r
 }
-function fakeSheet(rows: unknown[][] = []) {
-  const data: unknown[][] = [Array(WIDTH).fill(""), ...rows]
-  data[0][21] = "รุ่น"
+function fakeSheet(rows: unknown[][] = [], bare = false) {
+  const data: unknown[][] = bare ? rows : [Array(WIDTH).fill(""), ...rows]
+  if (!bare) data[0][21] = "รุ่น"
   const cell = (r: number, c: number) => data[r - 1]?.[c - 1] ?? ""
   const sheet = {
     data,
     inserted: 0,
-    maxCols: WIDTH,
+    insertedAt: [] as number[][],
+    reads: 0,
+    writes: [] as number[][],
+    maxCols: bare ? 26 : WIDTH,
     log: [] as string[],
     onLock: () => {},
     getMaxColumns: () => sheet.maxCols,
@@ -54,18 +57,22 @@ function fakeSheet(rows: unknown[][] = []) {
         })
     }),
     getLastRow: () => data.length,
-    insertColumnsAfter: (_col: number, n: number) => ((sheet.inserted++, (sheet.maxCols += n))),
+    getDataRange: () => ({ getValues: () => data.map((r) => [...r]) }),
+    setFrozenRows: () => {},
+    insertColumnsAfter: (col: number, n: number) => (sheet.inserted++, sheet.insertedAt.push([col, n]), (sheet.maxCols += n)),
     getRange(r: number, c: number, nr = 1, nc = 1) {
       if (c > sheet.maxCols) throw new Error("column out of range")
       if (r > sheet.maxRows) throw new Error("row out of range")
+      sheet.reads++
       const range = {
         getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => cell(r + i, c + j))),
         getValue: () => cell(r, c),
         setValues(v: unknown[][]) {
           if (c === COLS.token) sheet.log.push("token write")
+          sheet.writes.push([r, c, v[0]?.length ?? 0])
           v.forEach((row, i) =>
             row.forEach((x, j) => {
-              while (data.length < r + i) data.push(Array(WIDTH).fill(""))
+              while (data.length < r + i) data.push(bare ? [] : Array(WIDTH).fill(""))
               data[r + i - 1][c + j - 1] = x
             })
           )
@@ -73,6 +80,7 @@ function fakeSheet(rows: unknown[][] = []) {
         },
         setValue: (v: unknown) => range.setValues([[v]]),
         setFontWeight: () => range,
+        setDataValidation: () => range,
         setFormula: (f: string) => range.setValues([[f]])
       }
       return range
@@ -80,19 +88,35 @@ function fakeSheet(rows: unknown[][] = []) {
   }
   return sheet
 }
+type Sheet = ReturnType<typeof fakeSheet>
 const folder = { getFoldersByName: () => ({ hasNext: () => true, next: () => folder }), createFile: () => ({ getUrl: () => "https://drive/x" }) }
-function env(sheet: ReturnType<typeof fakeSheet>, initial: Record<string, string> = { DOC_COLUMNS: "1" }) {
+const validation: unknown = new Proxy({}, { get: (_, k) => (k === "build" ? () => ({}) : () => validation) })
+// tabs: the other tabs of the spreadsheet; an Error value makes reading that tab throw.
+function env(sheet: Sheet, initial: Record<string, string> = { CATALOGUE: "1" }, tabs: Record<string, Sheet | Error> = {}) {
   const props = new Map(Object.entries(initial))
   const cache = new Map<string, string>()
+  const reads: string[] = []
   let locked = false
   Object.assign(ctx, {
     SpreadsheetApp: {
       getActiveSpreadsheet: () => ({
-        getSheetByName: () => {
-          if (locked) throw new Error("getSheet_ while holding the lock")
-          return sheet
-        }
+        getSheetByName: (name: string) => {
+          if (name === "Bookings") {
+            if (locked) throw new Error("getSheet_ while holding the lock")
+            return sheet
+          }
+          reads.push(name)
+          const t = tabs[name]
+          if (t instanceof Error) throw t
+          return t ?? null
+        },
+        insertSheet: (name: string, at: number) => {
+          sheet.log.push(`insert ${name} at ${at}`)
+          return (tabs[name] = fakeSheet([], true))
+        },
+        getNumSheets: () => 1 + Object.keys(tabs).length
       }),
+      newDataValidation: () => validation,
       flush: () => sheet.log.push("flush"),
       getUi: () => ({ alert: (m: string) => sheet.log.push("alert " + m) })
     },
@@ -112,7 +136,7 @@ function env(sheet: ReturnType<typeof fakeSheet>, initial: Record<string, string
     DriveApp: { getFolderById: () => folder }
   })
   props.set("FOLDER_ID", "f")
-  return { props, cache }
+  return { props, cache, tabs: tabs as Record<string, Sheet>, reads }
 }
 const prefix = (d = new Date()) => {
   const t = new Date(d.getTime() + 7 * 3600e3)
@@ -146,6 +170,7 @@ describe("validateBooking_", () => {
   test("ok, normalized", () => {
     expect(g.validateBooking_(valid())).toMatchObject({ ok: true, name: "สมชาย ใจดี", phone: "0812345678", email: "somchai@example.com", nationalId: "1101700230708", qty: 1 })
   })
+  test("colour is checked per model by pickModel_, not here", () => expect(g.validateBooking_(valid({ colors: ["ชมพู"] })).ok).toBe(true))
   test("no model field books RZ5 (page cached before the field)", () => expect(g.validateBooking_(valid()).model).toBe("RZ5"))
   test("other model takes a typed colour", () => {
     expect(g.validateBooking_(valid({ model: " Hannah ", colors: [" แดง "] }))).toMatchObject({ ok: true, model: "Hannah", colors: ["แดง"] })
@@ -156,7 +181,7 @@ describe("validateBooking_", () => {
     ["bad id checksum", { nationalId: "1101700230709" }],
     ["qty over max", { qty: MAX_UNITS + 1, colors: Array(MAX_UNITS + 1).fill("ขาว") }],
     ["colors count != qty", { colors: [] }],
-    ["unknown color", { colors: ["ชมพู"] }],
+    ["colour too long", { colors: ["x".repeat(41)] }],
     ["other model without colour", { model: "Hannah", colors: [""] }],
     ["model too long", { model: "x".repeat(61), colors: ["แดง"] }],
     ["purchase", { purchase: "x" }],
@@ -497,5 +522,384 @@ describe("print", () => {
     const html: string = g.sidebarHtml_()
     const js = /<script>([\s\S]*)<\/script>/.exec(html)![1]
     expect(() => new Function(js)).not.toThrow()
+  })
+})
+
+// ---------- model catalogue ----------
+
+const CAT_H = ["ยี่ห้อ", "รุ่น", "สี", "ราคาปกติ", "เงินอุดหนุน", "ส่วนลดเพิ่ม", "ของแถม", "ลิงก์แคตตาล็อก", "เปิด/ปิดขาย"]
+//                brand   model  colours price subsidy extra gift link status
+const cat = (...rows: unknown[][]) => ctx.parseCatalogue_([CAT_H, ...rows])
+const catTab = (...rows: unknown[][]) => fakeSheet([CAT_H, ...rows], true)
+const RZ5ROW = ["DECO", "RZ5", "ขาว, เทา, ดำ", 63900, 17000, "", "", "", "เปิด"]
+const AJROW = ["AJ EV", "BEATS", "", 59990, 17000, 5000, "หมวก", "https://example.com/beats", "เปิด"]
+const HANNAH = ["DECO", "Hannah", "แดง\nฟ้า", "", "", "", "", "", "เปิด"]
+
+describe("money_", () => {
+  const table: [unknown, number | null][] = [
+    [63900, 63900],
+    ["63,900", 63900],
+    ["63,900 บาท", 63900],
+    [" 63900 ", 63900],
+    ["-17,000", 17000],
+    [-17000, 17000],
+    ["1,234.50", 1234.5],
+    ["", null],
+    ["abc", null],
+    ["12abc", null],
+    [NaN, null],
+    [null, null],
+    [new Date(), null]
+  ]
+  for (const [input, out] of table) test(String(input), () => expect(ctx.money_(input)).toBe(out))
+})
+
+describe("priceOf_", () => {
+  test("blank deduction is 0", () => expect(ctx.priceOf_(63900, 17000, "")).toEqual({ price: 63900, subsidy: 17000, extra: 0 }))
+  test("no price, garbage price, garbage deduction, net <= 0 give no price", () => {
+    for (const a of [["", 1, 1], ["abc", 0, 0], [0, 0, 0], [100, "x", ""], [100, "", "x"], [100, 60, 40], [100, 200, ""]]) expect(ctx.priceOf_(...a)).toBe(null)
+  })
+})
+
+describe("parseCatalogue_", () => {
+  test("reads models by header name, even when staff moved a column", () => {
+    const moved = ctx.parseCatalogue_([["หมายเหตุ", ...CAT_H], ["x", ...RZ5ROW]])
+    expect(moved.models[0]).toMatchObject({ id: "RZ5", brand: "DECO", model: "RZ5", price: 63900, subsidy: 17000, extra: 0, open: true })
+  })
+  test("a missing header makes the whole catalogue unavailable", () => {
+    expect(ctx.parseCatalogue_([CAT_H.slice(1), RZ5ROW.slice(1)])).toBe(null)
+    expect(ctx.parseCatalogue_([])).toBe(null)
+  })
+  test("DECO RZ5 has the id RZ5 and the colours split on comma and newline", () => {
+    const m = cat(RZ5ROW, HANNAH).models
+    expect(m[0].colors).toEqual(["ขาว", "เทา", "ดำ"])
+    expect(m[1]).toMatchObject({ id: "DECO Hannah", colors: ["แดง", "ฟ้า"] })
+    expect(m[1].price).toBeUndefined()
+  })
+  test("the brand is not doubled when the model starts with it, rows without brand or model are skipped", () => {
+    const m = cat(["DECO", "DECO Luciano", "", "", "", "", "", "", ""], ["", "Orphan"], ["Yadea", ""]).models
+    expect(m.map((x: { id: string }) => x.id)).toEqual(["DECO Luciano"])
+  })
+  test("closed = starts with ปิด, blank is open", () => {
+    const m = cat([...HANNAH.slice(0, 8), "ปิดขาย"], ["EM", "Arena", "", "", "", "", "", "", ""]).models
+    expect(m.map((x: { open: boolean }) => x.open)).toEqual([false, true])
+  })
+  test("duplicate names: an open row wins", () => {
+    const m = cat([...HANNAH.slice(0, 8), "ปิด"], HANNAH, [...HANNAH.slice(0, 8), "ปิด"]).models
+    expect(m).toHaveLength(1)
+    expect(m[0].open).toBe(true)
+  })
+  test("invalid price leaves the price fields out", () => {
+    expect(cat(["DECO", "Bello", "", "abc", 1, 1, "", "", ""]).models[0]).not.toHaveProperty("price")
+    expect(cat(["DECO", "Bello", "", 100, 60, 40, "", "", ""]).models[0]).not.toHaveProperty("price")
+  })
+  test("a model id over 60 chars is never offered, colours over 40 are dropped (the server would refuse them after payment)", () => {
+    const m = cat(["DECO", "x".repeat(57), "", "", "", "", "", "", ""], ["DECO", "ok", "แดง, " + "ก".repeat(41), "", "", "", "", "", ""]).models
+    expect(m.map((x: { id: string }) => x.id)).toEqual(["DECO ok"])
+    expect(m[0].colors).toEqual(["แดง"])
+  })
+  test("brand EM does not swallow the model EMOTO X", () => expect(cat(["EM", "EMOTO X", "", "", "", "", "", "", ""]).models[0].id).toBe("EM EMOTO X"))
+  test("link: https only", () => {
+    const link = (l: string) => cat(["DECO", "Bello", "", "", "", "", "", l, ""]).models[0].link
+    expect(link("https://example.com/a?b=1")).toBe("https://example.com/a?b=1")
+    for (const bad of ["javascript:alert(1)", "http://example.com", "https://a.com/x\"onclick=1", "https://a.com/'x", "https://a.com/<x>", "https://a.com/ x", "https://a.com/" + "x".repeat(2000)]) expect(link(bad)).toBe("")
+  })
+  test("brands are listed, and brandOf_ takes the longest brand that prefixes the model", () => {
+    const c = cat(RZ5ROW, AJROW, ["AJ", "X", "", "", "", "", "", "", ""])
+    expect(ctx.brandOf_(c, "AJ EV BEATS")).toBe("AJ EV")
+    expect(ctx.brandOf_(c, "RZ5")).toBe("DECO")
+    expect(ctx.brandOf_(c, "aj ev old model")).toBe("AJ EV")
+    expect(ctx.brandOf_(c, "Hannah")).toBe("")
+    expect(ctx.brandOf_(null, "DECO Hannah")).toBe("")
+  })
+})
+
+describe("pickModel_", () => {
+  const input = (model: string, colors: string[], plus = "ใช้") => ({ model, colors, konlaKanPlus: plus })
+  const c = () => cat(RZ5ROW, AJROW, HANNAH, ["Yadea", "GT80", "", "", "", "", "", "", "ปิด"], ["EM", "Arena", "", 100, 60, 40, "", "", ""])
+  test("a closed model is refused, matched by id or label", () => {
+    const r = ctx.pickModel_(c(), input("yadea gt80", ["ขาว"]))
+    expect(r).toMatchObject({ ok: false, error: "model-closed" })
+    expect(r.message).toContain("063-832-3868")
+  })
+  test("RZ5: id or label, canonical id stored", () => {
+    expect(ctx.pickModel_(c(), input("DECO RZ5", ["ดำ"]))).toMatchObject({ ok: true, model: "RZ5" })
+    expect(ctx.pickModel_(null, input("deco rz5", ["ดำ"]))).toMatchObject({ ok: true, model: "RZ5" })
+  })
+  test("RZ5 never refuses a colour: the buyer has paid and /pay/ has no colour control (typed, unlisted, renamed, blank list, no tab)", () => {
+    const blank = cat(["DECO", "RZ5", "", 63900, 17000, "", "", "", "เปิด"])
+    const c2 = cat(["DECO", "RZ5", "ส้ม", 63900, 17000, "", "", "", ""])
+    for (const cc of [blank, c2, cat(HANNAH), null]) for (const col of ["ขาว", "สีขาว", "ชมพู"]) expect(ctx.pickModel_(cc, input("RZ5", [col])).ok).toBe(true)
+  })
+  test("another listed model accepts any colour as typed, and stores the canonical id", () => {
+    expect(ctx.pickModel_(c(), input(" deco  hannah ", ["ม่วง"]))).toMatchObject({ ok: true, model: "DECO Hannah" })
+    expect(ctx.pickModel_(c(), input("DECO Hannah", ["แดง"])).ok).toBe(true)
+  })
+  test("unlisted model, or no catalogue: accepted as typed, blank snapshot", () => {
+    for (const cc of [c(), null]) {
+      const r = ctx.pickModel_(cc, input("Honda Cub", ["แดง"]))
+      expect(r).toMatchObject({ ok: true, model: "Honda Cub", snap: { price: "", subsidy: "", extra: "", gift: "" } })
+    }
+  })
+  test("snapshot: ใช้ keeps the deductions, ไม่ใช้ zeroes them, blank price = none, gift is frozen", () => {
+    expect(ctx.pickModel_(c(), input("AJ EV BEATS", ["แดง"])).snap).toEqual({ price: 59990, subsidy: 17000, extra: 5000, gift: "หมวก" })
+    expect(ctx.pickModel_(c(), input("AJ EV BEATS", ["แดง"], "ไม่ใช้")).snap).toEqual({ price: 59990, subsidy: 0, extra: 0, gift: "หมวก" })
+    expect(ctx.pickModel_(c(), input("DECO Hannah", ["แดง"])).snap).toEqual({ price: "", subsidy: "", extra: "", gift: "" })
+  })
+})
+
+describe("catalogue setup", () => {
+  const run = (sheet: Sheet, tabs: Record<string, Sheet | Error> = {}, props: Record<string, string> = {}) => {
+    const e = env(sheet, props, tabs)
+    ctx.setupCatalogue_(sheet)
+    return e
+  }
+  test("inserts Y..AB after X, creates both tabs at the end, seeds them, sets CATALOGUE last", () => {
+    const sheet = fakeSheet()
+    sheet.maxCols = 24
+    const { props, tabs } = run(sheet)
+    expect(sheet.insertedAt).toEqual([[24, 4]])
+    expect(sheet.data[0].slice(24, 28)).toEqual(["ราคาปกติ", "เงินอุดหนุน", "ส่วนลดเพิ่ม", "ของแถม"])
+    expect(sheet.log.filter((l) => l.startsWith("insert"))).toEqual(["insert รุ่นรถ at 1", "insert ข้อความ at 2"])
+    expect(tabs["ข้อความ"].data).toEqual([["หัวข้อ", "ข้อความ"], ["เอกสารที่ต้องเตรียม", ""], ["ขั้นตอนการใช้สิทธิ์", ""]])
+    expect(tabs["รุ่นรถ"].data[0]).toEqual(CAT_H)
+    expect(sheet.log.lastIndexOf("flush")).toBeGreaterThan(-1)
+    expect(props.get("CATALOGUE")).toBe("1")
+  })
+  test("seed: models from the old list, RZ5 with its colours, AJ EV nets, no invented colours or gifts", () => {
+    const { tabs } = run(fakeSheet())
+    const c = ctx.parseCatalogue_(tabs["รุ่นรถ"].data)
+    const net = (id: string) => {
+      const m = c.models.find((x: { id: string }) => x.id === id)
+      return m.price - m.subsidy - m.extra
+    }
+    expect(c.models.find((m: { id: string }) => m.id === "RZ5").colors).toEqual([...COLORS])
+    expect(["RZ5", "AJ EV NCV", "AJ EV GODDESS", "AJ EV BEATS", "AJ EV TAURUS"].map(net)).toEqual([46900, 112990, 42990, 37990, 27990])
+    expect(c.models.filter((m: { brand: string }) => m.brand === "AJ EV").every((m: { colors: string[] }) => !m.colors.length)).toBe(true)
+    expect(c.models.find((m: { id: string }) => m.id === "DECO Hannah").colors).toEqual(["แดง", "ฟ้า", "ขาว", "ดำ", "เทา"])
+    expect(c.models.find((m: { id: string }) => m.id === "Yadea GT80-P")).toMatchObject({ brand: "Yadea", model: "GT80-P", open: true })
+    expect(c.models.length).toBe(1 + 10 + 6 + 5 + 5 + 5 + 4)
+    expect(c.models.every((m: { gift: string; open: boolean }) => m.gift === "" && m.open)).toBe(true)
+  })
+  test("twice inserts and seeds once", () => {
+    const sheet = fakeSheet()
+    const { tabs, props } = run(sheet)
+    props.delete("CATALOGUE")
+    const seeded = JSON.stringify(tabs["รุ่นรถ"].data)
+    ctx.setupCatalogue_(sheet)
+    expect(sheet.inserted).toBe(1)
+    expect(JSON.stringify(tabs["รุ่นรถ"].data)).toBe(seeded)
+    expect(sheet.log.filter((l) => l.startsWith("insert"))).toHaveLength(2)
+  })
+  test("an existing edited tab is left alone, an empty one is seeded", () => {
+    const edited = catTab(["DECO", "Mine", "", "", "", "", "", "", ""])
+    const empty = fakeSheet([], true)
+    const { tabs } = run(fakeSheet(), { รุ่นรถ: edited, ข้อความ: empty })
+    expect(tabs["รุ่นรถ"].data).toHaveLength(2)
+    expect(tabs["รุ่นรถ"].data[1][1]).toBe("Mine")
+    expect(empty.data).toHaveLength(3)
+    expect(tabs["ข้อความ"].log).toEqual([])
+  })
+  test("staff notes in Y/Z are pushed right, not overwritten", () => {
+    const sheet = fakeSheet()
+    sheet.data[0][24] = "my note" // old Y
+    run(sheet)
+    expect(sheet.insertedAt).toEqual([[24, 4]])
+  })
+  test("a sheet that already has the columns is not touched", () => {
+    const sheet = fakeSheet()
+    sheet.data[0].splice(24, 4, "ราคาปกติ", "เงินอุดหนุน", "ส่วนลดเพิ่ม", "ของแถม")
+    run(sheet)
+    expect(sheet.inserted).toBe(0)
+  })
+  test("with CATALOGUE set, getSheet_ reads no range", () => {
+    const sheet = fakeSheet()
+    env(sheet)
+    expect(ctx.getSheet_()).toBe(sheet)
+    expect(sheet.reads).toBe(0)
+  })
+  test("opening the print panel sets the catalogue up, so the owner sees it before go-live", () => {
+    const sheet = fakeSheet()
+    const { props } = env(sheet, { DOC_COLUMNS: "1" })
+    ctx.HtmlService = { createHtmlOutput: () => ({ setTitle: () => ({}) }) }
+    ctx.SpreadsheetApp.getUi = () => ({ showSidebar: () => {} })
+    ctx.showPrintPanel()
+    expect(props.get("CATALOGUE")).toBe("1")
+    expect(sheet.data[0].slice(24, 28)).toEqual(["ราคาปกติ", "เงินอุดหนุน", "ส่วนลดเพิ่ม", "ของแถม"])
+  })
+  test("without it, getSheet_ sets the catalogue up", () => {
+    const sheet = fakeSheet()
+    const { props } = env(sheet, { DOC_COLUMNS: "1" })
+    ctx.getSheet_()
+    expect(props.get("CATALOGUE")).toBe("1")
+  })
+})
+
+describe("catalogue in requests", () => {
+  const online = (o: object = {}) => sheetRow({ bookedAt: "2026-12-10T10:00:00Z", code: "RZ5-ABC123", status: ST.review, name: "สมชาย", phone: "0812345678", email: "a@b.co", nationalId: "1101700230708", qty: 1, color: "ดำ", amount: 1000, slipAt: "2026-12-10T10:00:00Z", requestId: "req-1", token: "tok-1", model: "RZ5", docNo: "PB-6912-0001", ...o })
+  const get = (p: object) => JSON.parse(ctx.doGet({ parameter: p }).getContent())
+  const texts = () => fakeSheet([["หัวข้อ", "ข้อความ"], ["เอกสารที่ต้องเตรียม", " บัตร\nสลิป "], ["ขั้นตอนการใช้สิทธิ์", ""]], true)
+
+  test("status carries the models and the texts", () => {
+    env(fakeSheet([online()]), undefined, { รุ่นรถ: catTab(RZ5ROW, AJROW, [...HANNAH.slice(0, 8), "ปิด"]), ข้อความ: texts() })
+    const out = get({})
+    expect(out.models.map((m: { id: string; open: boolean }) => [m.id, m.open])).toEqual([["RZ5", true], ["AJ EV BEATS", true], ["DECO Hannah", false]])
+    expect(out.models[1]).toMatchObject({ brand: "AJ EV", model: "BEATS", price: 59990, subsidy: 17000, extra: 5000, gift: "หมวก", link: "https://example.com/beats", colors: [] })
+    expect(out.texts).toEqual({ docs: "บัตร\nสลิป", steps: "" })
+    expect(out).toMatchObject({ ok: true, open: true })
+  })
+  test("a broken or missing tab gives models null and blank texts, never an error", () => {
+    env(fakeSheet([online()]), undefined, { รุ่นรถ: new Error("boom") })
+    expect(get({})).toMatchObject({ ok: true, models: null, texts: { docs: "", steps: "" } })
+    env(fakeSheet([online()]), undefined, { รุ่นรถ: fakeSheet([["x"]], true), ข้อความ: new Error("boom") })
+    expect(get({})).toMatchObject({ ok: true, models: null, texts: { docs: "", steps: "" } })
+    env(fakeSheet([online()]))
+    expect(get({}).models).toBe(null)
+  })
+  test("?t, ?code and mail do not read the tabs", () => {
+    const { reads } = env(fakeSheet([online({ gift: "หมวก", price: 59990, subsidy: 17000, extra: 5000 })]), undefined, { รุ่นรถ: catTab(RZ5ROW) })
+    ctx.PropertiesService.getScriptProperties().setProperty("N8N_KEY", "k")
+    get({ t: "tok-1" })
+    get({ code: "RZ5-ABC123", phone: "0812345678" })
+    const mail = get({ mail: "pending", key: "k" })
+    expect(reads).toEqual([])
+    expect(mail.data[0]).toMatchObject({ gift: "หมวก", price: 59990 })
+  })
+  test("document GET: brand, frozen snapshot, texts", () => {
+    env(fakeSheet([online({ model: "AJ EV BEATS", price: "59,990", subsidy: 17000, extra: 5000, gift: "หมวก" })]), undefined, { รุ่นรถ: catTab(AJROW), ข้อความ: texts() })
+    const out = get({ t: "tok-1", doc: "1" })
+    expect(out).toMatchObject({ brand: "AJ EV", price: 59990, subsidy: 17000, extra: 5000, gift: "หมวก", texts: { docs: "บัตร\nสลิป" } })
+  })
+  test("an old row has no price keys, and a tab price changed later does not change a booked document", () => {
+    const sheet = fakeSheet([online({ model: "AJ EV BEATS", price: 59990, subsidy: 0, extra: 0 }), online({ token: "tok-2", requestId: "r2", model: "DECO Hannah" })])
+    env(sheet, undefined, { รุ่นรถ: catTab(["AJ EV", "BEATS", "", 99999, 1, 1, "", "", ""]) })
+    const fresh = get({ t: "tok-1", doc: "1" })
+    expect([fresh.price, fresh.subsidy, fresh.extra]).toEqual([59990, 0, 0])
+    const old = get({ t: "tok-2", doc: "1" })
+    expect(old).not.toHaveProperty("price")
+    expect(old).not.toHaveProperty("subsidy")
+    expect(old).not.toHaveProperty("extra")
+    expect(old.brand).toBe("")
+  })
+  test("garbage snapshot cells give no price rather than a wrong net", () => {
+    env(fakeSheet([online({ price: "abc", subsidy: 1 }), online({ token: "tok-2", requestId: "r2", price: 100, subsidy: 200 })]), undefined, { รุ่นรถ: catTab(RZ5ROW) })
+    for (const t of ["tok-1", "tok-2"]) expect(get({ t, doc: "1" })).not.toHaveProperty("price")
+  })
+  test("print: brand and snapshot per document, one top-level texts, one tab read each", () => {
+    const { reads } = env(fakeSheet([online({ model: "AJ EV BEATS", price: 59990, subsidy: 17000, extra: 5000 }), online({ token: "tok-2", requestId: "r2", docNo: "PB-6912-0002" })]), undefined, { รุ่นรถ: catTab(AJROW, RZ5ROW), ข้อความ: texts() })
+    const { url } = ctx.printJob({ by: "number", from: "PB-6912-0001", to: "PB-6912-0002" })
+    reads.length = 0
+    const out = g.print_({ ticket: url.split("#j=")[1] })
+    expect(out.texts.docs).toBe("บัตร\nสลิป")
+    expect(out.data.map((d: { brand: string }) => d.brand)).toEqual(["AJ EV", "DECO"])
+    expect(out.data[0]).toMatchObject({ price: 59990, extra: 5000 })
+    expect(out.data[0]).not.toHaveProperty("texts")
+    expect(reads).toEqual(["รุ่นรถ", "ข้อความ"])
+  })
+})
+
+describe("book_ with the catalogue", () => {
+  const body = (o: object = {}) => ({ ...valid(), requestId: "cat-req-001", website: "", ...o })
+  const last = (sheet: Sheet) => sheet.data[sheet.data.length - 1]
+  const snap = (sheet: Sheet) => last(sheet).slice(24, 28)
+  const mk = (cats: Sheet | Error | undefined = catTab(RZ5ROW, AJROW, HANNAH, ["Yadea", "GT80", "", "", "", "", "", "", "ปิด"])) => {
+    const sheet = fakeSheet()
+    env(sheet, undefined, cats ? { รุ่นรถ: cats } : {})
+    return sheet
+  }
+  test("prices in the body are ignored: the tab decides", () => {
+    const sheet = mk()
+    const r = ctx.book_(body({ model: "AJ EV BEATS", colors: ["แดง"], price: 1, subsidy: 99999, extra: 99999, gift: "ทอง" }))
+    expect(r.ok).toBe(true)
+    expect(snap(sheet)).toEqual([59990, 17000, 5000, "หมวก"])
+    expect(last(sheet)[COLS.model - 1]).toBe("AJ EV BEATS")
+  })
+  test("ไม่ใช้ freezes zero deductions", () => {
+    const sheet = mk()
+    ctx.book_(body({ model: "ajev beats", colors: ["แดง"], konlaKanPlus: "ไม่ใช้" }))
+    expect(snap(sheet)).toEqual([59990, 0, 0, "หมวก"])
+  })
+  test("RZ5 snapshot", () => {
+    const sheet = mk()
+    ctx.book_(body({ model: "RZ5", colors: ["ดำ"] }))
+    expect(snap(sheet)).toEqual([63900, 17000, 0, ""])
+  })
+  test("typed 'DECO RZ5' with a colour of the buyer's own words books as RZ5", () => {
+    const sheet = mk()
+    expect(ctx.book_(body({ model: "DECO RZ5", colors: ["สีขาว"] })).ok).toBe(true)
+    expect(last(sheet)[COLS.model - 1]).toBe("RZ5")
+    expect(last(sheet)[COLS.color - 1]).toBe("สีขาว")
+  })
+  test("a model without a price, an unlisted model: blank snapshot, saved", () => {
+    const sheet = mk()
+    ctx.book_(body({ model: "DECO Hannah", colors: ["ม่วง"] }))
+    expect(snap(sheet)).toEqual(["", "", "", ""])
+    ctx.book_(body({ model: "Honda Cub", colors: ["ม่วง"], requestId: "cat-req-002" }))
+    expect(last(sheet)[COLS.model - 1]).toBe("Honda Cub")
+  })
+  test("a closed model is refused before any file is saved", () => {
+    const sheet = mk()
+    let saved = false
+    ctx.DriveApp = { getFolderById: () => ({ ...folder, getFoldersByName: () => ((saved = true), folder.getFoldersByName()) }) }
+    expect(ctx.book_(body({ model: "Yadea GT80", colors: ["ขาว"] }))).toMatchObject({ ok: false, error: "model-closed" })
+    expect(sheet.data).toHaveLength(1)
+    expect(saved).toBe(false)
+    ctx.DriveApp = { getFolderById: () => folder }
+  })
+  test("a retry of a saved booking succeeds even after its model closed", () => {
+    const tab = catTab(RZ5ROW, HANNAH)
+    const sheet = fakeSheet()
+    env(sheet, undefined, { รุ่นรถ: tab })
+    const first = ctx.book_(body({ model: "DECO Hannah", colors: ["แดง"] }))
+    tab.data[2][8] = "ปิด"
+    expect(ctx.book_(body({ model: "DECO Hannah", colors: ["แดง"] }))).toEqual({ ok: true, bookingCode: first.bookingCode, token: first.token })
+    expect(sheet.data).toHaveLength(2)
+  })
+  test("a broken tab still saves the booking, with no snapshot", () => {
+    const sheet = mk(new Error("boom"))
+    expect(ctx.book_(body({ model: "RZ5", colors: ["ดำ"] })).ok).toBe(true)
+    expect(snap(sheet)).toEqual(["", "", "", ""])
+  })
+  test("a gift starting with = is defused", () => {
+    const sheet = mk(catTab(["DECO", "RZ5", "", 63900, 17000, "", "=1+1", "", ""]))
+    ctx.book_(body({ model: "RZ5", colors: ["ดำ"] }))
+    expect(snap(sheet)[3]).toBe("'=1+1")
+  })
+  test("column X is never written", () => {
+    const sheet = mk()
+    ctx.book_(body({ model: "RZ5", colors: ["ดำ"] }))
+    expect(sheet.writes.every(([, c, n]) => c > 24 || c + n - 1 < 24)).toBe(true)
+  })
+})
+
+describe("issuePlan_ snapshots (staff-typed rows)", () => {
+  const now = new Date("2026-12-22T03:00:00Z")
+  const base = { status: ST.review, name: "ก", slipAt: "2026-12-08T10:00:00Z", email: "a@b.co", docNo: "", token: "", requestId: "", emailedAt: "", model: "RZ5", plus: "ใช้", price: "", subsidy: "", extra: "", gift: "" }
+  let c: unknown
+  beforeAll(() => void (c = cat(RZ5ROW, AJROW, [...HANNAH.slice(0, 8), "ปิด"])))
+  const plan = (rows: object[], cc: unknown = c) => g.issuePlan_(rows.map((r, i) => ({ row: i + 2, ...base, ...r })), "", now, () => "tok", cc)
+  const snapOf = (r: object, cc: unknown = c) => plan([r], cc).changes[0].snap
+  test("a typed row gets the tab price for its plan", () => {
+    expect(snapOf({})).toEqual({ price: 63900, subsidy: 17000, extra: 0, gift: "" })
+    expect(snapOf({ model: "AJ EV BEATS", plus: "ไม่ใช้" })).toEqual({ price: 59990, subsidy: 0, extra: 0, gift: "หมวก" })
+  })
+  test("a closed model still gets one", () => expect(snapOf({ model: "DECO Hannah" })).toBeDefined())
+  test("no snapshot: online row, hand-typed Y..AB, plus blank, unknown model, no catalogue, nothing to freeze", () => {
+    for (const r of [{ requestId: "r1", token: "t" }, { price: 50000 }, { gift: "x" }, { subsidy: 0 }, { plus: "" }, { plus: "อื่น" }, { model: "Honda" }]) expect(snapOf(r)).toBeUndefined()
+    expect(snapOf({}, null)).toBeUndefined()
+    expect(snapOf({ model: "DECO Hannah" })).toEqual({ price: "", subsidy: "", extra: "", gift: "" }) // listed, so frozen blank
+  })
+  test("an old online row's output is unchanged", () => {
+    expect(plan([{ requestId: "r1", token: "t1", emailedAt: "2026-12-09" }]).changes).toEqual([{ row: 2, docNo: "PB-6912-0001", token: "", mute: false }])
+  })
+  test("issueDocNumbers writes the snapshot of that row only, never a column block", () => {
+    const row = (o: object) => sheetRow({ bookedAt: "2026-12-10T10:00:00Z", status: ST.review, name: "ก", phone: "0812345678", email: "", nationalId: "1101700230708", qty: 1, slipAt: "2026-12-10T10:00:00Z", plus: "ใช้", model: "RZ5", ...o })
+    const sheet = fakeSheet([row({}), row({ price: 1, requestId: "r1", token: "t" }), row({ price: 55555 })])
+    env(sheet, undefined, { รุ่นรถ: catTab(RZ5ROW) })
+    ctx.issueDocNumbers()
+    expect(sheet.data[1].slice(24, 28)).toEqual([63900, 17000, 0, ""])
+    expect(sheet.data[2][24]).toBe(1) // online row untouched
+    expect(sheet.data[3][24]).toBe(55555) // hand-typed wins
+    expect(sheet.writes.filter(([, c, n]) => c === 25 && n === 4)).toHaveLength(1)
   })
 })

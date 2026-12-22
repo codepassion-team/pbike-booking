@@ -222,6 +222,15 @@ Corners are sharp but softened: 4px on segment buttons inside their track, 6px o
 - **Style:** a three-column grid of Field tiles (6px corners, hairline border) with a flat 32px paint circle on top, the English colour name in Bai Jamjuree 600, and the Thai name as a caption.
 - **Selected:** Racing Red border with a 1px inset ring and an Ember Wash fill.
 
+### Select (brand and model)
+The native `<select>` dressed as an input: Field background, hairline border, 6px corners, 12px 14px padding, our own chevron on the right (no native arrow). The last brand option is always "ยี่ห้อ/รุ่นอื่น (กรอกเอง)" and opens the typed model and colour inputs. A model's catalogue link sits under it as a Steel caption link.
+
+### Text-only colour chips
+Colours the Sheet lists that are not RZ5's official three get the same tile with the Thai name in Bai Jamjuree 600 and no paint circle: no hex is invented.
+
+### Price box
+An Obsidian well (Hairline Strong border, 10px corners) under the subsidy question: list price, each deduction with a minus, then the estimated net in Bai Jamjuree 700 at 1.25rem above a hairline. Before the buyer chooses, only the list price shows. Its conditions sit under it in Steel 0.8rem. Hidden when the model has no price.
+
 ### Cards / Containers
 - **Corner Style:** 10px.
 - **Background:** Gunmetal Light fading to Gunmetal over the first 140px.
@@ -246,7 +255,7 @@ An Obsidian well with a Hairline Strong border and 10px corners, all centred. Th
 The brand header lists the finance and registration perks as a wrapping row of chips: 1px Hairline Strong border, 6px corners, translucent obsidian fill so the hero bike shows through, platinum 0.82rem text that never wraps inside a chip. Every conditional perk keeps its asterisk, and one Steel footnote line under the row carries the condition. No icons, no bullets, no "see all" disclosure: every perk is visible at once.
 
 ### Brand header (campaign lockup)
-Follows the client's own RZ5 poster. The lockup is DECO, a 1px `rule-strong` hairline, then the P-Bike EV mark, sitting straight on the obsidian ground with no plate behind it. DECO uses the reversed file `public/logo-deco-rev.png` (white with the lime drop kept). P-Bike uses `public/logo-pbike-rev.png`, where only the black and grey ink is turned white and teal, green, orange and blue stay original. The header box carries the RZ5 cut from the poster (`public/rz5-hero.webp`), `object-fit: cover`, darkened, and masked to transparent on the left (under the text), the right, and the bottom. The status link is a translucent obsidian pill. On white paper (booking document and PDF) the original full-colour files `logo-pbike.png` and `logo-deco.png` are used, with clear space around them.
+Follows the client's own RZ5 poster. The lockup is DECO, a 1px `rule-strong` hairline, then the P-Bike EV mark, sitting straight on the obsidian ground with no plate behind it. DECO uses the reversed file `public/logo-deco-rev.png` (white with the lime drop kept). P-Bike uses `public/logo-pbike-rev.png`, where only the black and grey ink is turned white and teal, green, orange and blue stay original. The header box carries the RZ5 cut from the poster (`public/rz5-hero.webp`), `object-fit: cover`, darkened, and masked to transparent on the left (under the text), the right, and the bottom. The status link is a translucent obsidian pill. On the booking document a brand with a file in `BRAND_LOGOS` (src/lib/booking.ts) shows its logo beside P-Bike's; any other brand prints its name in Bai Jamjuree 700 at the same place; an unknown brand shows neither. The two staff texts print side by side at 7.5pt under the price table and the page must stay one A4 sheet at the Sheet's caps. On white paper (booking document and PDF) the original full-colour files `logo-pbike.png` and `logo-deco.png` are used, with clear space around them.
 
 ### Icons
 Lucide-style 24px line icons with a 1.75 stroke and round caps, drawn in `currentColor`, inline SVG only, 18–22px in use.
