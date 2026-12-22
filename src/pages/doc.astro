@@ -2,7 +2,7 @@
 import Base from "../layouts/Base.astro"
 import Icon from "../components/Icon.astro"
 import Brand from "../components/Brand.astro"
-import { DEPOSIT } from "../lib/booking"
+import Paper from "../components/Paper.astro"
 ---
 
 <Base title="เอกสารการจอง · DECO RZ5">
@@ -22,72 +22,16 @@ import { DEPOSIT } from "../lib/booking"
         <a class="link" data-back href="/pay/">กลับไปหน้าสถานะการจอง</a>
       </div>
 
-      <article class="paper">
-        <header class="paper__head">
-          <div>
-            <p class="paper__logo">
-              <img src="/logo-pbike.png" alt="P-Bike EV" width="66" height="40" />
-              <img src="/logo-deco.png" alt="DECO" width="90" height="40" />
-            </p>
-            <h1>ใบจองรถมอเตอร์ไซค์ไฟฟ้า DECO (ออนไลน์)</h1>
-          </div>
-          <dl class="paper__no">
-            <dt>เลขที่</dt><dd data-f="code"></dd>
-            <dt>วันที่จอง</dt><dd data-f="bookedAt"></dd>
-            <dt>ผู้แทนจำหน่าย</dt><dd>บริษัท พี-ไบค์ จำกัด</dd>
-          </dl>
-        </header>
-
-        <section>
-          <h2>รายละเอียดลูกค้า (ผู้จอง)</h2>
-          <dl class="paper__grid">
-            <dt>ชื่อ-นามสกุล</dt><dd data-f="name"></dd>
-            <dt>เลขบัตรประชาชน</dt><dd data-f="nationalId"></dd>
-            <dt>เบอร์ติดต่อ</dt><dd data-f="phone"></dd>
-            <dt>อีเมล</dt><dd data-f="email"></dd>
-          </dl>
-        </section>
-
-        <section>
-          <h2>รายละเอียดเงินจองรถ</h2>
-          <dl class="paper__grid">
-            <dt>ชำระโดย</dt><dd>โอนผ่านพร้อมเพย์</dd>
-            <dt>จำนวนเงินจอง</dt><dd><span data-f="amount"></span> บาท</dd>
-            <dt>วันที่แนบสลิป</dt><dd data-f="slipAt"></dd>
-            <dt>รุ่น</dt><dd data-f="model"></dd>
-            <dt>สี</dt><dd data-f="color"></dd>
-            <dt>จำนวน</dt><dd><span data-f="qty"></span> คัน</dd>
-          </dl>
-        </section>
-
-        <section>
-          <h2>รายละเอียดการสั่งซื้อ</h2>
-          <dl class="paper__grid">
-            <dt>การชำระเงิน</dt><dd data-f="purchase"></dd>
-            <dt>สิทธิ์คนละคัน Plus</dt><dd data-f="konlaKanPlus"></dd>
-            <dt>ของแถม</dt><dd data-f="gift" style="white-space: pre-line"></dd>
-          </dl>
-        </section>
-
-        <p class="paper__stamp" data-f="status"></p>
-
-        <footer class="paper__terms">
-          <p>เงื่อนไข: ค่าจอง {DEPOSIT.toLocaleString("th-TH")} บาท/คัน หักออกจากราคารถ ณ วันรับรถ · กำหนดส่งมอบเป็นไปตามแผนของบริษัทฯ · ราคาพิเศษขึ้นกับสิทธิ์คนละคัน Plus · เงื่อนไขเป็นไปตามที่บริษัทฯ กำหนด</p>
-          <p>การจองมีผลเมื่อเจ้าหน้าที่ตรวจสลิปและยืนยันแล้ว · ติดต่อ 063-832-3868 · LINE @P-bike-eV</p>
-        </footer>
-      </article>
+      <Paper />
     </div>
   </main>
   <script>
     import { getDoc } from "../scripts/api"
+    import { fillPaper } from "../scripts/paper"
     import { $, docUrl, inLine } from "../scripts/ui"
-    import { RZ5, THANKS_GIFTS, getsThanksGift, modelLabel } from "../lib/booking"
+    import { docNumber, modelLabel } from "../lib/booking"
 
     const token = new URLSearchParams(location.hash.slice(1)).get("t") ?? ""
-    const set = (k: string, v: string) => ($(`[data-f="${k}"]`).textContent = v)
-    const date = (iso: string) =>
-      iso ? new Date(iso).toLocaleString("th-TH", { timeZone: "Asia/Bangkok", dateStyle: "long", timeStyle: "short" }) : "-"
-    const STAMP: Record<string, string> = { รอตรวจสลิป: "ได้รับสลิปแล้ว · รอตรวจ", ยืนยันแล้ว: "ชำระแล้ว · ยืนยันการจอง" }
 
     function missing(msg?: string) {
       $("#loading").hidden = true
@@ -100,18 +44,9 @@ import { DEPOSIT } from "../lib/booking"
       try {
         const b = await getDoc(token)
         if (!b.ok) return missing(b.message)
-        for (const k of ["name", "nationalId", "phone", "email", "color", "purchase", "konlaKanPlus"] as const) set(k, b[k])
-        set("code", b.bookingCode)
-        set("bookedAt", date(b.bookedAt))
-        set("slipAt", date(b.slipAt))
-        set("amount", b.amount.toLocaleString("th-TH"))
-        set("qty", String(b.qty))
-        set("model", modelLabel(b.model))
-        set("gift", b.model !== RZ5 ? "ตามโปรโมชั่นของรุ่น" : getsThanksGift(b.model, b.slipAt) ? THANKS_GIFTS.join("\n") : "-")
-        set("status", STAMP[b.status] ?? b.status)
-        $("[data-f='status']").dataset.status = b.status
+        fillPaper(document, b)
         $<HTMLAnchorElement>("[data-back]").href = `/pay/#t=${token}`
-        document.title = `ใบจอง ${b.bookingCode} · ${modelLabel(b.model)}` // the PDF's default file name
+        document.title = `ใบจอง ${docNumber(b)} · ${modelLabel(b.model)}` // the PDF's default file name
         $("#loading").hidden = true
         $("#doc").hidden = false
       } catch {
@@ -146,98 +81,13 @@ import { DEPOSIT } from "../lib/booking"
     gap: 10px;
     justify-items: center;
   }
-  .paper {
-    background: #fff;
-    color: #111;
-    border-radius: var(--r);
-    padding: clamp(18px, 5vw, 40px);
-    display: grid;
-    gap: 18px;
-    font-size: 0.92rem;
-  }
-  .paper__head {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 12px;
-    border-bottom: 2px solid #111;
-    padding-bottom: 12px;
-  }
-  .paper__logo {
-    margin: 0 0 6px;
-    padding: 6px 0 10px;
-    display: flex;
-    gap: 24px;
-    align-items: center;
-  }
-  .paper__logo img {
-    height: 40px;
-    width: auto;
-  }
-  .paper h1 {
-    margin: 4px 0 0;
-    font: 600 1rem var(--body);
-  }
-  .paper h2 {
-    margin: 0 0 8px;
-    font: 600 0.95rem var(--body);
-    text-decoration: underline;
-  }
-  .paper section {
-    border: 1px solid #111;
-    border-radius: 12px;
-    padding: 12px 14px;
-  }
-  .paper dl {
-    margin: 0;
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: 4px 12px;
-  }
-  .paper dt {
-    color: #555;
-  }
-  .paper dd {
-    margin: 0;
-    font-weight: 600;
-    overflow-wrap: anywhere;
-  }
-  .paper__no dd:first-of-type {
-    color: var(--red);
-    font-size: 1.1rem;
-  }
-  @media (min-width: 560px) {
-    .paper__grid {
-      grid-template-columns: max-content 1fr max-content 1fr;
-    }
-  }
-  .paper__stamp {
-    justify-self: end;
-    margin: 0;
-    padding: 6px 14px;
-    border: 3px solid #b8860b;
-    border-radius: 8px;
-    color: #b8860b;
-    font: 700 1.2rem var(--display);
-    transform: rotate(-4deg);
-  }
-  .paper__stamp[data-status="ยืนยันแล้ว"] {
-    border-color: var(--red);
-    color: var(--red);
-  }
-  .paper__terms {
-    border-top: 1px solid #ccc;
-    padding-top: 10px;
-    font-size: 0.78rem;
-    color: #444;
-  }
-  .paper__terms p {
-    margin: 0 0 4px;
-  }
   @media print {
     @page {
       size: A4;
       margin: 12mm;
+    }
+    :global(:root) {
+      color-scheme: light;
     }
     :global(body) {
       background: #fff;
@@ -249,37 +99,8 @@ import { DEPOSIT } from "../lib/booking"
     .doc-actions {
       display: none;
     }
-    /* One A4 page whatever the screen width: print layout ignores the phone breakpoints. */
-    .paper {
-      padding: 0;
-      gap: 10px;
-      font-size: 10pt;
-      break-inside: avoid;
-    }
-    .paper section {
-      padding: 8px 12px;
-      break-inside: avoid;
-    }
-    .paper__logo {
-      gap: 8mm;
-      padding: 2mm 0 3mm;
-    }
-    .paper__logo img {
-      height: 14mm;
-    }
     :global(.brand) {
       display: none;
-    }
-    .paper .paper__grid {
-      grid-template-columns: max-content 1fr max-content 1fr;
-      gap: 2px 12px;
-    }
-    .paper__stamp {
-      font-size: 12pt;
-      padding: 4px 10px;
-    }
-    .paper__terms {
-      font-size: 8pt;
     }
   }
 </style>

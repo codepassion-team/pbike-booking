@@ -15,18 +15,23 @@ var S = { review: "รอตรวจสลิป", ok: "ยืนยันแ�
 var STATUSES = [S.review, S.ok, S.bad, S.cancelled];
 var ALLOWED_HOSTS = ["booking-pbike.c9n.co", "localhost"]; // plus *.workers.dev
 var MAX_FILE_BYTES = 5 * 1024 * 1024;
+var SITE = "https://booking-pbike.c9n.co";
+var MAX_PRINT = 1000; // the print job's tokens must fit one 100 KB cache entry
+var PRINT_TTL = 1800; // seconds a print link stays alive
+var NO_MAIL = "ไม่ส่ง"; // goes in "ส่งอีเมลเมื่อ" so a row never gets the confirmation email
 
 // Column order is the contract with the sheet. R and S are formulas set by setup_().
 var HEADERS = [
   "เวลาจอง", "รหัสจอง", "สถานะ", "ชื่อ-นามสกุล", "เบอร์", "อีเมล", "เลขบัตรประชาชน", "จำนวนคัน", "สี",
   "ซื้อสด/ผ่อน", "คนละคัน Plus", "ยอดโอน", "บัตรประชาชน", "เวลาแนบสลิป", "สลิป", "หมายเหตุ", "ส่งอีเมลเมื่อ", "requestId", "token"
-];
+]; // A..S. T..X are formulas or added later; lastRow_ scans A..S only
 var COL = {
   bookedAt: 1, code: 2, status: 3, name: 4, phone: 5, email: 6, nationalId: 7, qty: 8, color: 9, purchase: 10, plus: 11,
   amount: 12, slipAt: 14, slip: 15, emailedAt: 17, requestId: 18, token: 19,
-  model: 22 // V, after the T/U queue formulas; added later, so blank = RZ5
+  model: 22, // V, after the T/U queue formulas; added later, so blank = RZ5
+  docNo: 23 // W running document number; X is the link formula
 };
-var READ_WIDTH = COL.model;
+var READ_WIDTH = COL.docNo;
 
 // ---------- pure logic (unit-tested in Code.test.ts) ----------
 
@@ -155,7 +160,7 @@ function queueOf_(rows, row) {
 
 // What the customer may see about their own booking. No name, ID or phone.
 function publicView_(rows, row) {
-  var v = { ok: true, bookingCode: row.code, status: row.status, amount: Number(row.amount), model: row.model || RZ5, color: row.color, token: row.token };
+  var v = { ok: true, bookingCode: row.code, status: row.status, amount: Number(row.amount) || 0, model: row.model || RZ5, color: row.color, token: row.token };
   var q = queueOf_(rows, row);
   if (q) { v.queueFrom = q.queueFrom; v.queueTo = q.queueTo; v.giftUnits = q.giftUnits; }
   return v;
@@ -164,12 +169,13 @@ function publicView_(rows, row) {
 // Everything the booking document shows. Token holders only, and only once the slip is in.
 function docView_(rows, row) {
   var v = publicView_(rows, row);
-  var id = row.nationalId;
+  var id = str_(row.nationalId).replace(/\D/g, ""); // staff type ids with dashes
+  v.docNo = str_(row.docNo);
   v.name = row.name;
   v.phone = row.phone;
   v.email = row.email;
-  v.nationalId = id.slice(0, 1) + "-XXXX-XXXXX-" + id.slice(10, 12) + "-" + id.slice(12);
-  v.qty = Number(row.qty);
+  v.nationalId = id.length === 13 ? id.slice(0, 1) + "-XXXX-XXXXX-" + id.slice(10, 12) + "-" + id.slice(12) : "-";
+  v.qty = Number(row.qty) || 0;
   v.purchase = row.purchase;
   v.konlaKanPlus = row.plus;
   v.bookedAt = row.bookedAt;
@@ -177,8 +183,96 @@ function docView_(rows, row) {
   return v;
 }
 
+// Only booked-online rows (they always have a requestId) get the email: staff-typed rows get a token from the menu but no mail.
 function needsMail_(r) {
-  return holdsQueue_(r) && !!r.email && !!r.token && !r.emailedAt; // rows typed in by staff have no token, so no link to send
+  return holdsQueue_(r) && !!r.email && !!r.token && !!r.requestId && !r.emailedAt;
+}
+
+// ---- document numbers: PB-<BE yy><mm>-<seq>, one sequence per issue month (Bangkok) ----
+
+function bangkok_(v) {
+  if (v === "" || v == null) return null;
+  var t = new Date(v).getTime();
+  return isNaN(t) ? null : new Date(t + 7 * 3600000);
+}
+
+// Bangkok calendar day yyyy-mm-dd, "" when v is not a date.
+function dayKey_(v) {
+  var d = bangkok_(v);
+  return d ? d.toISOString().slice(0, 10) : "";
+}
+
+// "PB-6912-0001" -> sortable number (month first, then sequence), null for anything else.
+function docKey_(no) {
+  var m = /^PB-(\d{4})-(\d+)$/.exec(str_(no));
+  return m ? Number(m[1]) * 1e9 + Number(m[2]) : null;
+}
+
+// used: every number already issued, plus LAST_DOC_NO, so deleting the newest row never re-issues its number.
+function nextDocNo_(used, now) {
+  var d = bangkok_(now);
+  var ym = String(d.getUTCFullYear() + 543).slice(2) + ("0" + (d.getUTCMonth() + 1)).slice(-2);
+  var max = 0;
+  used.forEach(function (u) {
+    var m = /^PB-(\d{4})-(\d+)$/.exec(str_(u));
+    if (m && m[1] === ym) max = Math.max(max, Number(m[2]));
+  });
+  return "PB-" + ym + "-" + ("000" + (max + 1)).slice(-Math.max(4, String(max + 1).length));
+}
+
+// What "ออกเลขที่ใบจอง" does. rows come from readRows_. Changes: [{ row, docNo, token ("" = keep), mute }].
+// mute = write NO_MAIL first, so an older deployed version never emails a staff-typed customer.
+function issuePlan_(rows, lastNo, now, newToken) {
+  var used = rows.map(function (r) { return r.docNo; }).concat([lastNo]);
+  var changes = [];
+  var skipped = 0;
+  var last = str_(lastNo);
+  rows.forEach(function (r) {
+    if (r.docNo && r.token) return;
+    if (!r.name && !r.phone && !r.slipAt) return; // an empty row
+    if (!r.name || !holdsQueue_(r)) { skipped++; return; }
+    var c = { row: r.row, docNo: r.docNo, token: "", mute: false };
+    if (!r.docNo) { c.docNo = nextDocNo_(used, now); used.push(c.docNo); last = c.docNo; }
+    if (!r.token) { c.token = newToken(); c.mute = !r.emailedAt; }
+    changes.push(c);
+  });
+  return { changes: changes, skipped: skipped, last: last };
+}
+
+// Which rows a print request names -> { tokens, skipped, notFound, error? }. Order follows the sheet.
+function selectForPrint_(rows, req) {
+  req = req || {};
+  var out = { tokens: [], skipped: 0, notFound: [] };
+  var bad = function (msg) { out.error = msg; return out; };
+  var pick;
+  if (req.by === "date") {
+    var f = str_(req.from), t = str_(req.to);
+    if (!dayKey_(f) || !dayKey_(t) || f > t) return bad("ช่วงวันที่ไม่ถูกต้อง");
+    pick = function (r) { var d = dayKey_(r.bookedAt) || dayKey_(r.slipAt); return d >= f && d <= t && d !== ""; };
+  } else if (req.by === "number") {
+    var a = docKey_(req.from), b = docKey_(req.to);
+    if (a === null || b === null || a > b) return bad("ช่วงเลขที่ใบจองไม่ถูกต้อง (เช่น PB-6912-0001 ถึง PB-6912-0020)");
+    pick = function (r) { var k = docKey_(r.docNo); return k !== null && k >= a && k <= b; };
+  } else if (req.by === "list") {
+    var items = str_(req.text).toUpperCase().split(/[\s,]+/).filter(Boolean);
+    if (!items.length) return bad("กรุณาใส่เลขที่ใบจองหรือรหัสจองอย่างน้อย 1 รายการ");
+    var seen = {};
+    rows.forEach(function (r) { seen[str_(r.docNo).toUpperCase()] = seen[str_(r.code).toUpperCase()] = true; });
+    out.notFound = items.filter(function (i) { return !seen[i]; });
+    pick = function (r) { return items.indexOf(str_(r.docNo).toUpperCase()) !== -1 || items.indexOf(str_(r.code).toUpperCase()) !== -1; };
+  } else if (req.by === "rows") {
+    var nums = req.rows || [];
+    pick = function (r) { return nums.indexOf(r.row) !== -1; };
+  } else {
+    return bad("เลือกวิธีเลือกใบจอง");
+  }
+  rows.forEach(function (r) {
+    if (!pick(r)) return;
+    if (r.token && holdsQueue_(r)) out.tokens.push(r.token); else out.skipped++;
+  });
+  if (!out.tokens.length) return bad("ไม่พบใบจองที่พิมพ์ได้ตามเงื่อนไขนี้");
+  if (out.tokens.length > MAX_PRINT) return bad("เลือกได้ไม่เกิน " + MAX_PRINT + " ใบต่อครั้ง (เลือกได้ " + out.tokens.length + ") เลือกช่วงให้แคบลง");
+  return out;
 }
 
 function keyOk_(given, expected) {
@@ -223,6 +317,7 @@ function getSheet_() {
   var sheet = ss.getSheetByName(SHEET_NAME);
   if (!sheet) return setup_(ss.insertSheet(SHEET_NAME));
   if (sheet.getRange(1, COL.model).getValue() !== "รุ่น") setupModel_(sheet); // sheets made before the model column
+  if (!prop_("DOC_COLUMNS")) setupDoc_(sheet);
   return sheet;
 }
 
@@ -236,7 +331,28 @@ function setup_(sheet) {
   sheet.getRange("C2:C").setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUSES, true).build());
   sheet.hideColumns(COL.requestId, 2);
   setupModel_(sheet);
+  setupDoc_(sheet);
   return sheet;
+}
+
+// Columns W (running number) and X (link formula). Inserted, never overwritten: staff notes in W/X move right.
+// The header check inside the lock settles two requests racing here; the property then stops any later check.
+function setupDoc_(sheet) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    if (sheet.getMaxColumns() < COL.docNo || sheet.getRange(1, COL.docNo).getValue() !== "เลขที่ใบจอง") { // a tab trimmed to A..V has no column W to read
+      sheet.insertColumnsAfter(COL.model, 2);
+      sheet.getRange(1, COL.docNo).setValue("เลขที่ใบจอง").setFontWeight("bold");
+      sheet.getRange(1, COL.docNo + 1).setFormula(
+        '={"เอกสาร";ARRAYFORMULA(IF(S2:S="","",HYPERLINK("' + SITE + '/doc/#t="&S2:S,"เปิดเอกสาร")))}'
+      );
+      SpreadsheetApp.flush();
+    }
+    PropertiesService.getScriptProperties().setProperty("DOC_COLUMNS", "1");
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 // Column V holds the model; the queue in T/U counts RZ5 rows only (blank V = an RZ5 row from before V existed).
@@ -252,7 +368,7 @@ function setupModel_(sheet) {
   sheet.getRange("U1").setFormula('={"ของแถม";MAP(T2:T,LAMBDA(q,IF(q="","",IF(q<=' + GIFT_LIMIT + ',"ได้","ไม่ได้"))))}');
 }
 
-// The queue formulas in T/U fill every row of the sheet, so getLastRow() is always the bottom of the grid.
+// The formulas in T/U/X fill every row of the sheet, so getLastRow() is always the bottom of the grid.
 // The real last row is the last one with anything in the booking columns A..S.
 function lastRow_(sheet) {
   var last = sheet.getLastRow();
@@ -272,7 +388,7 @@ function readRows_(sheet) {
       email: str_(c("email")), nationalId: str_(c("nationalId")), qty: c("qty"), color: String(c("color")),
       purchase: String(c("purchase")), plus: String(c("plus")), amount: c("amount"), bookedAt: c("bookedAt"),
       slipAt: c("slipAt") || "", emailedAt: c("emailedAt") || "", requestId: String(c("requestId")), token: String(c("token")),
-      model: str_(c("model")) || RZ5
+      model: str_(c("model")) || RZ5, docNo: str_(c("docNo"))
     };
   });
 }
@@ -306,6 +422,10 @@ function fetchJson_(url, payload) {
 
 function newCode_() {
   return "RZ5-" + Utilities.getUuid().replace(/-/g, "").slice(0, 6).toUpperCase();
+}
+
+function newToken_() {
+  return Utilities.getUuid().replace(/-/g, "") + Utilities.getUuid().replace(/-/g, "").slice(0, 8);
 }
 
 // GET              -> { open, giftLeft }
@@ -343,6 +463,7 @@ function doPost(e) {
   try {
     var body = JSON.parse((e && e.postData && e.postData.contents) || "{}");
     if (body.action === "mailed") return json_(markMailed_(body, (e && e.parameter) || {}));
+    if (body.action === "print") return json_(print_(body));
     return json_(book_(body));
   } catch (err) {
     return json_(fail_("server-error", "ระบบขัดข้อง กรุณาลองใหม่"));
@@ -364,16 +485,19 @@ function book_(body) {
   var code = newCode_();
   var idUrl = saveImage_(input.idCard, code + "-idcard", "บัตรประชาชน");
   var slipUrl = saveImage_(input.slip, code + "-slip", "สลิป");
-  var token = Utilities.getUuid().replace(/-/g, "") + Utilities.getUuid().replace(/-/g, "").slice(0, 8);
+  var token = newToken_();
 
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    dup = findRow_(readRows_(sheet), "requestId", input.requestId); // a retry that raced the first attempt
+    var rows = readRows_(sheet);
+    dup = findRow_(rows, "requestId", input.requestId); // a retry that raced the first attempt
     if (dup) return { ok: true, bookingCode: dup.code, token: dup.token };
     var now = new Date();
+    var docNo = nextDocNo_(rows.map(function (r) { return r.docNo; }).concat([prop_("LAST_DOC_NO")]), now);
+    PropertiesService.getScriptProperties().setProperty("LAST_DOC_NO", docNo);
     var at = lastRow_(sheet) + 1;
-    sheet.getRange(at, COL.model).setValue(safeCell_(input.model));
+    sheet.getRange(at, COL.model, 1, 2).setValues([[safeCell_(input.model), docNo]]);
     sheet.getRange(at, 1, 1, HEADERS.length).setValues([[
       now, code, S.review, safeCell_(input.name), input.phone, safeCell_(input.email), input.nationalId, input.qty,
       input.colors.map(safeCell_).join(", "), input.purchase, input.konlaKanPlus, input.qty * DEPOSIT, idUrl, now, slipUrl, "", "", input.requestId, token
@@ -393,4 +517,128 @@ function markMailed_(body, query) {
   if (!row) return fail_("not-found", "not found");
   sheet.getRange(row.row, COL.emailedAt).setValue(new Date());
   return { ok: true };
+}
+
+// ---------- back office menu (runs as the signed-in staff member, not the web app) ----------
+
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu("ใบจอง")
+    .addItem("ออกเลขที่ใบจอง", "issueDocNumbers")
+    .addItem("พิมพ์ใบจอง", "showPrintPanel")
+    .addToUi();
+}
+
+// Gives every eligible row a document number, and a token when it has none (staff-typed rows).
+// One lock, bulk writes: customers booking online wait on the same lock (20 s at most).
+function issueDocNumbers() {
+  var sheet = getSheet_(); // before the lock: getSheet_ may take it too
+  var props = PropertiesService.getScriptProperties();
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  var plan;
+  try {
+    var rows = readRows_(sheet);
+    plan = issuePlan_(rows, props.getProperty("LAST_DOC_NO") || "", new Date(), newToken_);
+    if (plan.changes.length) {
+      if (plan.last) props.setProperty("LAST_DOC_NO", plan.last);
+      var mute = plan.changes.filter(function (c) { return c.mute; }).map(function (c) { return "Q" + c.row; });
+      if (mute.length) sheet.getRangeList(mute).setValue(NO_MAIL);
+      SpreadsheetApp.flush(); // the mark lands before any token does
+      var n = rows.length; // rows 2..last
+      var tokens = sheet.getRange(2, COL.token, n, 1).getValues();
+      var nos = sheet.getRange(2, COL.docNo, n, 1).getValues();
+      plan.changes.forEach(function (c) {
+        if (c.token) tokens[c.row - 2][0] = c.token;
+        nos[c.row - 2][0] = c.docNo;
+      });
+      sheet.getRange(2, COL.token, n, 1).setValues(tokens);
+      sheet.getRange(2, COL.docNo, n, 1).setValues(nos);
+      SpreadsheetApp.flush();
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  SpreadsheetApp.getUi().alert(
+    plan.changes.length
+      ? "ออกเลขที่/ลิงก์แล้ว " + plan.changes.length + " แถว" + (plan.skipped ? "\nข้าม " + plan.skipped + " แถว (ไม่มีชื่อ ไม่มีเวลาแนบสลิป หรือยกเลิก/สลิปไม่ผ่าน) แก้แล้วสั่งใหม่ได้" : "")
+      : "ไม่มีแถวที่ต้องออกเลขที่" + (plan.skipped ? "\nข้าม " + plan.skipped + " แถว (ไม่มีชื่อ ไม่มีเวลาแนบสลิป หรือยกเลิก/สลิปไม่ผ่าน)" : "")
+  );
+}
+
+function showPrintPanel() {
+  SpreadsheetApp.getUi().showSidebar(HtmlService.createHtmlOutput(sidebarHtml_()).setTitle("พิมพ์ใบจอง"));
+}
+
+// google.script.run target. Picks the rows, keeps only their tokens in the cache and hands back the print page link.
+function printJob(req) {
+  req = req || {};
+  var sheet = getSheet_();
+  if (req.by === "rows") {
+    var active = SpreadsheetApp.getActiveSheet();
+    if (!active || active.getName() !== SHEET_NAME) return fail_("invalid-input", "เปิดแท็บ Bookings แล้วเลือกแถวที่ต้องการก่อน");
+    var last = lastRow_(sheet);
+    var list = active.getActiveRangeList();
+    var nums = [];
+    (list ? list.getRanges() : []).forEach(function (rg) {
+      for (var i = 0; i < rg.getNumRows(); i++) {
+        var n = rg.getRow() + i;
+        if (n > 1 && n <= last && !active.isRowHiddenByFilter(n)) nums.push(n);
+      }
+    });
+    req = { by: "rows", rows: nums };
+  }
+  var sel = selectForPrint_(readRows_(sheet), req);
+  if (sel.error) return fail_("invalid-input", sel.error);
+  var ticket = Utilities.getUuid().replace(/-/g, "") + Utilities.getUuid().replace(/-/g, "");
+  CacheService.getScriptCache().put("print:" + ticket, JSON.stringify(sel.tokens), PRINT_TTL);
+  return { ok: true, url: SITE + "/print/#j=" + ticket, count: sel.tokens.length, skipped: sel.skipped, notFound: sel.notFound };
+}
+
+// POST { action: "print", ticket } from /print/. The documents are re-read now, so a row cancelled since the job is dropped.
+function print_(body) {
+  var raw = CacheService.getScriptCache().get("print:" + str_(body && body.ticket));
+  if (!raw) return fail_("expired", "ลิงก์พิมพ์หมดอายุ กรุณาสั่งพิมพ์จากเมนูใบจองใน Sheet อีกครั้ง");
+  var tokens = JSON.parse(raw);
+  var rows = readRows_(getSheet_());
+  var data = [];
+  tokens.forEach(function (t) {
+    var r = findRow_(rows, "token", t);
+    if (!r || !holdsQueue_(r)) return;
+    var v = docView_(rows, r);
+    delete v.token;
+    data.push(v);
+  });
+  return { ok: true, data: data };
+}
+
+function sidebarHtml_() {
+  return '<!DOCTYPE html><html><head><base target="_top"><style>' +
+    'body{font:13px/1.5 sans-serif;margin:12px;color:#222}fieldset{border:1px solid #ccc;margin:0 0 10px;padding:8px}' +
+    'label{display:block;margin:4px 0}input[type=date],input[type=text],textarea{width:100%;box-sizing:border-box}' +
+    'button{padding:8px 12px;width:100%}#out{margin-top:12px}#out a{display:block;padding:10px;background:#c00;color:#fff;text-align:center;text-decoration:none;border-radius:4px}' +
+    '.err{color:#b00020}</style></head><body>' +
+    '<form id="f"><fieldset><legend>เลือกใบจองที่จะพิมพ์</legend>' +
+    '<label><input type="radio" name="by" value="date" checked> ตามวันที่จอง</label>' +
+    '<label>ตั้งแต่ <input type="date" id="from"></label><label>ถึง <input type="date" id="to"></label>' +
+    '<label><input type="radio" name="by" value="number"> ตามเลขที่ใบจอง</label>' +
+    '<label>จาก <input type="text" id="nfrom" placeholder="PB-6912-0001"></label><label>ถึง <input type="text" id="nto" placeholder="PB-6912-0020"></label>' +
+    '<label><input type="radio" name="by" value="list"> ตามรายการ (เลขที่ใบจองหรือรหัสจอง คั่นด้วยเว้นวรรค ลูกน้ำ หรือขึ้นบรรทัดใหม่)</label>' +
+    '<label for="text">รายการ</label><textarea id="text" rows="4"></textarea>' +
+    '<label><input type="radio" name="by" value="rows"> แถวที่เลือกใน Sheet</label></fieldset>' +
+    '<button type="submit" id="go">สร้างงานพิมพ์</button></form><div id="out" role="status"></div>' +
+    '<script>' +
+    'var f=document.getElementById("f"),out=document.getElementById("out"),go=document.getElementById("go");' +
+    'function v(i){return document.getElementById(i).value}' +
+    'function add(t,cls){var p=document.createElement("p");p.textContent=t;p.className=cls||"";out.appendChild(p)}function say(t,cls){out.textContent="";add(t,cls)}' +
+    'f.addEventListener("submit",function(e){e.preventDefault();' +
+    'var by=f.elements.by.value;' +
+    'var req=by==="date"?{by:by,from:v("from"),to:v("to")}:by==="number"?{by:by,from:v("nfrom").trim(),to:v("nto").trim()}:by==="list"?{by:by,text:v("text")}:{by:by};' +
+    'go.disabled=true;say("กำลังเตรียมงานพิมพ์…");' +
+    'google.script.run.withSuccessHandler(function(r){go.disabled=false;' +
+    'if(!r||!r.ok){say(r&&r.message||"ไม่สำเร็จ","err");return}' +
+    'say("พบ "+r.count+" ใบ"+(r.skipped?" · ข้าม "+r.skipped+" (ยกเลิก/สลิปไม่ผ่าน/ไม่มีลิงก์)":""));' +
+    'if(r.notFound&&r.notFound.length)add("ไม่พบ: "+r.notFound.join(", "),"err");' +
+    'var a=document.createElement("a");a.href=r.url;a.target="_blank";a.rel="noopener";a.textContent="เปิดหน้าพิมพ์ ("+r.count+" ใบ)";out.appendChild(a)' +
+    '}).withFailureHandler(function(e){go.disabled=false;say("ไม่สำเร็จ: "+(e&&e.message||e),"err")}).printJob(req)});' +
+    '</script></body></html>';
 }

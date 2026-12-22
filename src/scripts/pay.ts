@@ -27,7 +27,7 @@ function render(b: Booking) {
   $("#loading").hidden = true
   $("#booking").hidden = false
   $("[data-title]").textContent = TITLE[b.status]
-  set("code", b.bookingCode)
+  set("code", b.bookingCode || "-")
   set("model", modelLabel(b.model))
   set("color", b.color)
   const chip = $("[data-f='status']")
