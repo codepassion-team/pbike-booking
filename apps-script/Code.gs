@@ -497,6 +497,7 @@ function book_(body) {
     var docNo = nextDocNo_(rows.map(function (r) { return r.docNo; }).concat([prop_("LAST_DOC_NO")]), now);
     PropertiesService.getScriptProperties().setProperty("LAST_DOC_NO", docNo);
     var at = lastRow_(sheet) + 1;
+    if (at > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), 100); // writing past the grid throws and loses the booking
     sheet.getRange(at, COL.model, 1, 2).setValues([[safeCell_(input.model), docNo]]);
     sheet.getRange(at, 1, 1, HEADERS.length).setValues([[
       now, code, S.review, safeCell_(input.name), input.phone, safeCell_(input.email), input.nationalId, input.qty,

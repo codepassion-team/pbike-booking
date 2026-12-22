@@ -43,6 +43,9 @@ function fakeSheet(rows: unknown[][] = []) {
     log: [] as string[],
     onLock: () => {},
     getMaxColumns: () => sheet.maxCols,
+    maxRows: 1000,
+    getMaxRows: () => sheet.maxRows,
+    insertRowsAfter: (_row: number, n: number) => (sheet.maxRows += n),
     getRangeList: (cells: string[]) => ({
       setValue: (v: unknown) =>
         cells.forEach((a) => {
@@ -54,6 +57,7 @@ function fakeSheet(rows: unknown[][] = []) {
     insertColumnsAfter: (_col: number, n: number) => ((sheet.inserted++, (sheet.maxCols += n))),
     getRange(r: number, c: number, nr = 1, nc = 1) {
       if (c > sheet.maxCols) throw new Error("column out of range")
+      if (r > sheet.maxRows) throw new Error("row out of range")
       const range = {
         getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => cell(r + i, c + j))),
         getValue: () => cell(r, c),
@@ -386,6 +390,13 @@ describe("sheet I/O", () => {
     const out = JSON.parse(ctx.doGet({ parameter: { code: "PB-6912-0001", phone: "0812345678" } }).getContent())
     expect(out.error).toBe("not-found")
     expect(JSON.parse(ctx.doGet({ parameter: { t: "PB-6912-0001" } }).getContent()).error).toBe("not-found")
+  })
+  test("book_ still saves when the grid has no blank row left", () => {
+    const sheet = fakeSheet([online()])
+    sheet.maxRows = 2
+    env(sheet)
+    expect(ctx.book_({ ...valid(), requestId: "full-grid-1" }).ok).toBe(true)
+    expect(sheet.data[2][17]).toBe("full-grid-1")
   })
   test("book_ numbers from rows read inside the lock and writes W on the same row as A..S", () => {
     const sheet = fakeSheet([online()])
